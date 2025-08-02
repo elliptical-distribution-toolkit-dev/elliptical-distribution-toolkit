@@ -1,5 +1,5 @@
 # --------------------
-# Python related files
+# git-exclusions
 # --------------------
 
 # python
@@ -12,15 +12,9 @@
 **/dist/
 **.egg-info
 
-# --------------------
-# OS generated files #
-# --------------------
-
+# OS related
 .DS_Store
 
-# --------------------
-# pycharm config
-# --------------------
-
+# pycharm related
 **/.idea
-
+**/.agent-reports
