@@ -7,9 +7,10 @@
 **/.cache
 
 # package and distribution
+**/build/
 **/.coverage
-**/htmlcov
 **/dist/
+**/htmlcov
 **.egg-info
 
 # OS related

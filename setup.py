@@ -30,7 +30,7 @@ setup(
     name="elliptical-distribution-toolkit",
     url="https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit",
     # key meta
-    version="0.1.0",
+    version="0.0.1",
     license="Apache License 2.0",
     description="""Toolkit related to multivariate elliptical distributions.""",
     long_description=read("README.md"),
