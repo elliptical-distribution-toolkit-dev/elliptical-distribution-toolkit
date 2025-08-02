@@ -9,6 +9,7 @@ image: continuumio/miniconda3
 before_script:
   - conda update -n base -c defaults conda
   - conda install --yes --show-channel-urls coverage flake8 numpy
+  - pip install -e .  # Install package in development mode
 
 # call out pipeline stages
 stages:
