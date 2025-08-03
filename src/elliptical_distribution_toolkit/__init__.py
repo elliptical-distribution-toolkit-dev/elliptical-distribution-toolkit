@@ -10,4 +10,4 @@
 __version__ = "0.0.1"
 
 # Import the toolkit function
-from .toolkit import print_toolkit_name
+from .toolkit import get_name

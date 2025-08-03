@@ -7,11 +7,7 @@ Simple module for the elliptical-distribution-toolkit package
 """
 
 
-def print_toolkit_name():
-    """
-    Print the name of the toolkit to stdout.
+def get_name() -> str:
+    """Return package name."""
 
-    Returns:
-        None
-    """
-    print("I am the elliptical-distribution-toolkit")
+    return "I am the elliptical-distribution-toolkit"

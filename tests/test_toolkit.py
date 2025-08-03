@@ -1,34 +1,24 @@
 """
 -------------------------------------------------------------------------------
 
-Unit tests for the toolkit module
+Scaffold unit tests
 
 -------------------------------------------------------------------------------
 """
 
 import unittest
-import io
-import sys
-from elliptical_distribution_toolkit import print_toolkit_name
+from elliptical_distribution_toolkit import get_name
 
 
-class TestToolkit(unittest.TestCase):
-    """Test cases for the toolkit module."""
+class TestProject(unittest.TestCase):
+    """Scaffold test cases"""
 
-    def test_print_toolkit_name(self):
-        """Test that print_toolkit_name prints the correct message."""
-        # Redirect stdout to capture the printed output
-        captured_output = io.StringIO()
-        sys.stdout = captured_output
+    def test_get_project_name(self):
+        """Test that get_name prints the correct message."""
 
-        # Call the function
-        print_toolkit_name()
-
-        # Reset stdout
-        sys.stdout = sys.__stdout__
+        # def names
+        name_test = get_name()
+        name_ans = "I am the elliptical-distribution-toolkit"
 
         # Check the captured output
-        self.assertEqual(
-            captured_output.getvalue().strip(),
-            "I am the elliptical-distribution-toolkit",
-        )
+        self.assertEqual(name_test, name_ans)
