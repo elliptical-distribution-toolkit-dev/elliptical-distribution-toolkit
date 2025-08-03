@@ -30,7 +30,5 @@ class TestToolkit(unittest.TestCase):
         # Check the captured output
         self.assertEqual(
             captured_output.getvalue().strip(),
-            "I am the elliptical-distribution-toolkit"
+            "I am the elliptical-distribution-toolkit",
         )
-
-

@@ -15,4 +15,3 @@ def print_toolkit_name():
         None
     """
     print("I am the elliptical-distribution-toolkit")
-
