@@ -72,6 +72,7 @@ def dispatch(dest_path: str, dry_run: bool, force: bool, clean_up: bool) -> int:
         "__pycache__",
         ".pytest_cache",
         ".venv",
+        "*.egg-info",
         ".agent-reports",
     ]
     rsync_cmd = [
