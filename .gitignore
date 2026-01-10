@@ -4,19 +4,26 @@
 
 # python
 *.pyc
-**/.cache
+__pycache__/
+**/__pycache__/
+**/.cache/
 
 # package and distribution
 .pypirc
-**/build/
 **/.coverage
+build/
+*.egg-info/
+**/*.egg-info/
 **/dist/
-**/htmlcov
-**.egg-info
+**/htmlcov/
 
 # OS related
 .DS_Store
 
 # pycharm related
-**/.idea
-**/.agent-reports
+**/.idea/
+**/.agent-reports/
+
+# venv related
+.venv/
+venv/

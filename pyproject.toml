@@ -4,8 +4,28 @@
 requires = ["setuptools>=42", "wheel"]
 build-backend = "setuptools.build_meta"
 
+#------------------------------------------------------------------------------
+# project details
+
+[project]
+name = "elliptical-distribution-toolkit"
+description = "Tools related to multivariate elliptical distributions"
+requires-python = ">= 3.10"
+authors = "jaydamask@buell-lane-press.co"
+
+dependencies = [
+    "numpy",
+    "scipy",
+]
+
+[project.optional-dependencies]
+dev = ["setuptools", "bump-my-version"]
+testing = ["unittest2"]
+
+#------------------------------------------------------------------------------
+
 [tool.bumpversion]
-current_version = "0.0.1"
+current_version = "0.2.0"
 commit = false
 tag = false
 message = "Version updated from {current_version} to {new_version}"

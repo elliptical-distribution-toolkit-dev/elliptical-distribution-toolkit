@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0
+
+Added implementation and unit tests.
+
 ## 0.0.1
 
 Skeletal package release. 

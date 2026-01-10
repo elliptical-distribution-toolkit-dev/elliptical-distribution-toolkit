@@ -30,7 +30,7 @@ setup(
     name="elliptical-distribution-toolkit",
     url="https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit",
     # key meta
-    version="0.0.1",
+    version="0.2.0",
     license="Apache License 2.0",
     description="""Toolkit related to multivariate elliptical distributions.""",
     long_description=read("README.md"),
@@ -68,6 +68,6 @@ setup(
     py_modules=[splitext(basename(path))[0] for path in glob("src/*.py")],
     # requirements and dependencies
     python_requires=">=3.7",
-    install_requires=["numpy>=1.23"],
+    install_requires=["numpy>=1.23", 'scipy'],
     extras_require={},
 )

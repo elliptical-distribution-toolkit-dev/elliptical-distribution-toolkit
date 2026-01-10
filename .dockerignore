@@ -1,23 +1,55 @@
-# Largely the same as .gitignore, but ignore .git, too.
+# Python bytecode and cache
+*.pyc
+__pycache__/
+**/__pycache__/
+.cache/
+**/.cache/
 
-# git
-**/.git
+# Virtual environments
+.venv/
+venv/
+
+# Package build and distribution
+dist/
+*.egg-info/
+**/.egg-info/
+build/
+
+# Testing and coverage
+.coverage
+htmlcov/
+**/htmlcov/
+
+# Version control
+.git/
 .gitignore
 .gitattributes
 
-# python
-*.pyc
-**/.cache
+# IDE
+.idea/
+**/.idea/
+**/.agent-reports/
 
-# package and distribution
-**/.coverage
-**/htmlcov
-**/dist
-**.egg-info
-
-# mac
+# OS files
 .DS_Store
+**/.DS_Store
 
-# pychmrm
-**/.idea
-**/.agent-reports
+# Documentation and images
+README.md
+CHANGELOG.md
+LICENSE
+images/
+
+# Development tools and configs
+.gitlab-ci.yml
+pyproject.toml
+.pypirc
+
+# Conda
+conda-forge.recipe/
+
+# Environment configs
+environment/
+
+# Build system files
+MANIFEST.in

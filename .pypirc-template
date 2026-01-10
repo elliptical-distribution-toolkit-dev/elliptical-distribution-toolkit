@@ -4,20 +4,20 @@
 # and exec `$ chmod 600 ~/.pypirc` for security.
 
 # To upload with twine, exec either
-#  $ twine upload --repository testpypi_elliptical_distribution_toolkit dist/<tar-file>
-#  $ twine upload --repository pypi_elliptical_distribution_toolkit dist/<tar-file>
+#  $ twine upload --repository testpypi_elltk dist/<tar-file>
+#  $ twine upload --repository pypi_elltk dist/<tar-file>
 
 [distutils]
 index-servers =
-  testpypi_elliptical_distribution_toolkit
-  pypi_elliptical_distribution_toolkit
+  testpypi_elltk
+  pypi_elltk
 
-[testpypi_elliptical_distribution_toolkit]
+[testpypi_elltk]
   repository = https://test.pypi.org/legacy/
   username = __token__
   password = pypi-YOUR_TEST_API_TOKEN_HERE
 
-[pypi_elliptical_distribution_toolkit]
+[pypi_elltk]
   repository = https://upload.pypi.org/legacy/
   username = __token__
   password = pypi-YOUR_API_TOKEN_HERE
