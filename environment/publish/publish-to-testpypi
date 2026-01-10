@@ -2,4 +2,4 @@
 # script to upload elltk to TestPyPI as per the current version number
 
 VERSION=$(python -c "import sys; sys.path.insert(0, 'src'); import elliptical_distribution_toolkit as ell_tools; print(ell_tools.__version__)")
-python -m twine upload --repository testpypi_elltk dist/elliptical_distribution_toolkit-${VERSION}*
+python -m twine upload --verbose --repository testpypi_elltk dist/elliptical_distribution_toolkit-${VERSION}*
