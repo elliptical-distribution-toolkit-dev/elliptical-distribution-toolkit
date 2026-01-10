@@ -1,7 +1,7 @@
 # elliptical-distribution-toolkit project configuration
 
 [build-system]
-requires = ["setuptools>=42", "wheel"]
+requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 #------------------------------------------------------------------------------
@@ -11,13 +11,18 @@ build-backend = "setuptools.build_meta"
 name = "elliptical-distribution-toolkit"
 version = "0.2.0"
 description = "Tools related to multivariate elliptical distributions"
+readme = "README.md"
+license = {file = "LICENSE"}
 requires-python = ">= 3.10"
-authors = "jaydamask@buell-lane-press.co"
+authors = [{email = "jaydamask@buell-lane-press.co"}]
 
 dependencies = [
     "numpy",
     "scipy",
 ]
+
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [project.optional-dependencies]
 dev = ["setuptools", "bump-my-version"]
