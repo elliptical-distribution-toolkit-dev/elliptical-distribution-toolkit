@@ -334,16 +334,16 @@ To resume:
 - [x] 10. CI on uv images
 - [x] 11. publish scripts
 - [x] 12. conda-forge recipe
-- [ ] 13. README and CHANGELOG
-- [ ] `.git-blame-ignore-revs` added, if commit 7 or 8 is large
+- [x] 13. README and CHANGELOG
+- [x] `.git-blame-ignore-revs` added, if commit 7 or 8 is large (not needed: 7 and 8 are small)
 
 ### D. Verification (§14)
-- [ ] 1. `make-venv` builds the venv; `venv` symlink resolves
-- [ ] 2. pytest passes on 3.12
-- [ ] 3. `ruff check` + `ruff format --check` clean
-- [ ] 4. `uv build` succeeds; wheel imports in a clean env
-- [ ] 5. `docker build` succeeds; pytest passes in the container
-- [ ] 6. `uv version --short` prints `0.2.0`
+- [x] 1. `make-venv` builds the venv; `venv` symlink resolves
+- [x] 2. pytest passes on 3.12
+- [x] 3. `ruff check` + `ruff format --check` clean
+- [x] 4. `uv build` succeeds; wheel imports in a clean env
+- [x] 5. `docker build` succeeds; pytest passes in the container
+- [x] 6. `uv version --short` prints `0.2.0`
 
 ### E. GitLab
 - [ ] `.gitlab-ci.yml` passes `validate_ci_file`
@@ -357,3 +357,9 @@ To resume:
 
 ### Notes
 <!-- deviations, blockers, pipeline URLs, commit SHAs -->
+- Commits 3–13 were made through the GitLab connector (`add_commit`), one commit per §14 item. Each commit also ticks its own checklist item; the go and setup ticks are in commit 3, the verification ticks in commit 13.
+- uv is pinned at 0.11.32. Its images are `-trixie-slim`; the uv project no longer publishes `-bookworm-slim` tags for current releases (§7, §8).
+- Python 3.15: NumPy and SciPy publish cp315 wheels, but there is no `python3.15` uv image yet, so `pytest-3.15` (`allow_failure`) runs on the plain uv image with a uv-managed 3.15.
+- ruff: besides autofixes, commit 8 hand-wraps six E501 lines in the tests and adds per-file ignores: F401 in `__init__.py` (public re-exports) and NPY002 in `tests/` (the seeded legacy RNG keeps regression values fixed). Library code changes are limited to the `X | Y` annotations, import order and a raw docstring.
+- conda-forge recipe: `host` pins `python {{ python_min }}` (exact), per the conda-forge `python_min` convention, rather than `>=`; `run` uses `>={{ python_min }}`.
+- Verification check 5 was run in the cloud session with the session's proxy CA injected through a local-only build context; the committed `Dockerfile` has no such change.
