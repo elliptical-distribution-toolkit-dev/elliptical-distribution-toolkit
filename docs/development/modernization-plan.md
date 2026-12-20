@@ -326,7 +326,7 @@ To resume:
 ### C. Commits (§14)
 - [x] 3. remove sync leftovers, conda env file and unused CI file
 - [x] 4. pyproject to PEP 621 + hatchling; single-source version
-- [ ] 5. uv.lock, .python-version, make-venv, .envrc, gitignore
+- [x] 5. uv.lock, .python-version, make-venv, .envrc, gitignore
 - [ ] 6. ruff config; remove black config
 - [ ] 7. ruff format
 - [ ] 8. ruff check autofixes

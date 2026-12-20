@@ -24,6 +24,10 @@ build/
 **/.idea/
 **/.agent-reports/
 
-# venv related
+# venv related (venv is a symlink to ~/venvs/venv-elltk)
 .venv/
+venv
 venv/
+
+# uv
+.uv-cache/
