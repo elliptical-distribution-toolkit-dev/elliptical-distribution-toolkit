@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CI: `verify-testpypi` waits until TestPyPI's simple index lists the release's files, not only its JSON API, before installing from it. The index can lag the JSON API, which failed the first 0.3.0 verify run.
+
 ## 0.3.0 (2026-12-20)
 
 ### License
