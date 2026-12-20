@@ -145,7 +145,7 @@ To resume:
 
 ### B. Commits (§8)
 - [x] 2. precise type annotations
-- [ ] 3. complete numpy-style docstrings with examples
+- [x] 3. complete numpy-style docstrings with examples
 - [ ] 4. module docstrings; ruff D rules
 - [ ] 5. doctests via pytest; README usage example
 - [ ] 6. `py.typed` and classifier
@@ -173,6 +173,10 @@ To resume:
 - **Commit path (deviation, §2.4).** The GitLab connector is installed for the org but was not loaded in this session (`ListConnectors`: `enabledInChat: false`; ToolSearch finds no GitLab tools), and the container has no GitLab write credentials. Each §8 commit is therefore made as a local git commit on `feature/issue-4.01`, one per checklist item, ready to replay through `add_commit` or push. The `git fetch origin && git reset --hard origin/feature/issue-4.01` step is skipped: it would discard the unpushed local commits.
 - **§4.1 `ArrayLike`.** Not imported: no parameter takes generic array-likes without changing documented behaviour, and an unused import fails ruff `F401`. Only `NDArray` is imported.
 - **§4.3 `z_score`.** `loc` and `disp` are annotated `float | NDArray[np.float64]`, not `float`: `mahal_explicit` passes its own `loc` (scalar or array) and `np.sqrt(scatter)` straight through on 1-D data, so the union is the precise type. No runtime change.
+- **§3.5 Raises.** No function raises explicitly or validates its input, so no docstring has a Raises section. Errors from numpy/scipy (for example `LinAlgError` from the Cholesky factorization of a non-positive-definite scatter) propagate unchanged and are not documented as raises.
+- **§3.7 References.** The existing Meucci references move from a `References` section into Notes, as §3.7 says.
+- **§3.8.2 precision of fitted values.** Optimizer and fixed-point estimates (`uv_studentt_centered_fit`, `mv_studentt_elliptical_fit`) are printed to 1 decimal, not 4, so the doctests don't depend on BLAS/LAPACK or scipy optimizer round-off across the CI Python matrix. Seeds were chosen so the printed values sit well away from a rounding boundary. Deterministic results still print to 4 decimals; integer results print as integers.
+- **Code unchanged by the docstring commit:** the module AST with docstrings stripped is identical before and after (scratchpad check).
 
 ## 10. Out of scope (follow-up issues)
 
