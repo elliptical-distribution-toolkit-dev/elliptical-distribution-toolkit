@@ -160,8 +160,8 @@ To resume:
 - [x] 6. mypy advisory run
 
 ### D. GitLab
-- [ ] Branch pipeline green
-- [ ] MR opened into `main` with `Closes #4`
+- [x] Branch pipeline green
+- [x] MR opened into `main` with `Closes #4`
 - [ ] MR pipeline green
 - [ ] MR merged with a merge commit (not squash); source branch deleted; #4 closed
 
@@ -170,7 +170,7 @@ To resume:
 
 ### Notes
 <!-- deviations, decisions, pipeline URLs, commit SHAs -->
-- **Commit path (deviation, §2.4).** The GitLab connector is installed for the org but was not loaded in this session (`ListConnectors`: `enabledInChat: false`; ToolSearch finds no GitLab tools), and the container has no GitLab write credentials. Each §8 commit is therefore made as a local git commit on `feature/issue-4.01`, one per checklist item, ready to replay through `add_commit` or push. The `git fetch origin && git reset --hard origin/feature/issue-4.01` step is skipped: it would discard the unpushed local commits.
+- **Commit path (§2.4).** The GitLab connector was not loaded when the run started, so commits 2–7 and the verification tick were first made as local git commits. Once the connector was enabled they were replayed one by one through `add_commit`. Each was followed by `git fetch origin && git reset --hard origin/feature/issue-4.01`, with a local ref keeping the unreplayed commits. After every reset, `git diff` against the matching local commit was empty, so each GitLab commit carries exactly the tree that was verified locally. A local-only commit that recorded GitLab as unreachable was dropped, not replayed.
 - **§4.1 `ArrayLike`.** Not imported: no parameter takes generic array-likes without changing documented behaviour, and an unused import fails ruff `F401`. Only `NDArray` is imported.
 - **§4.3 `z_score`.** `loc` and `disp` are annotated `float | NDArray[np.float64]`, not `float`: `mahal_explicit` passes its own `loc` (scalar or array) and `np.sqrt(scatter)` straight through on 1-D data, so the union is the precise type. No runtime change.
 - **§3.5 Raises.** No function raises explicitly or validates its input, so no docstring has a Raises section. Errors from numpy/scipy (for example `LinAlgError` from the Cholesky factorization of a non-positive-definite scatter) propagate unchanged and are not documented as raises.
@@ -181,6 +181,8 @@ To resume:
 - **§6.2 pytest.** The planned configuration works as written under `--import-mode=importlib`: 11 doctest items from `toolkit.py`, 1 from `README.md`, no duplicate-module error, so the `--pyargs` fallback is not taken. `.gitlab-ci.yml` is unchanged.
 - **§7 README doctest.** A doctest reads the closing Markdown fence as expected output, so each `python` block in the README ends with a blank line before its closing fence. The usage sample is drawn as `loc + Z @ cholesky(scatter).T` rather than with `rng.multivariate_normal`, whose SVD path is more exposed to LAPACK differences.
 - **Verification (§8, Python 3.12.3, `uv sync --locked`).** (1) `uv run pytest`: 27 passed: 15 unit tests, 11 doctests (one per public function) and the README. (2) `git diff main -- tests/` is empty. (3) `ruff check .` and `ruff format --check .` are clean with `D`. (4) The behaviour check calls all 11 public functions, 18 calls in all, with seeded inputs on `main` and the branch; the outputs are identical (`np.array_equal`, same dtypes, exact scalar equality). (5) `uv build`: `elliptical_distribution_toolkit/py.typed` is in the wheel and the sdist, and the wheel METADATA carries `Typing :: Typed`. (6) mypy: `uvx mypy --python-executable venv/bin/python src/` reports only the 4 `import-untyped` errors for scipy, which ships no stubs. With `--ignore-missing-imports` it reports `Success: no issues found`, so `toolkit.py` has no type errors of its own. A `scipy-stubs` run is left to the CI mypy follow-up (§10.4).
+- **Branch pipeline:** https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/pipelines/3225001940 (commit `9479f113`): success on all jobs, including `pytest-3.15` (allowed to fail, but passed). The `pytest: [3.12]` log shows 27 items collected (`tests/` 15, `toolkit.py` 11, `README.md` 1). The superseded pipelines 3224998530–3225001468 from the earlier replay commits were left to run.
+- **MR:** !2, https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/merge_requests/2, with `Closes #4`, squash off and source-branch removal on. The remaining §9 D/E items are ticked in the final report, not in this file: once the MR merges, the branch is deleted and can take no further commits.
 
 ## 10. Out of scope (follow-up issues)
 
