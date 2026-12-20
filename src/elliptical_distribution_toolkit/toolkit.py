@@ -1,9 +1,9 @@
-"""
--------------------------------------------------------------------------------
+"""Implementation of the elliptical-distribution-toolkit functions.
 
-Implementation of the elliptical-distribution-toolkit package
-
--------------------------------------------------------------------------------
+Every public function lives in this module and is re-exported by the
+package. Array inputs are NumPy arrays with records in rows (J x N panels:
+J records, N dimensions); the docstrings give each function's shapes,
+formulas and a runnable example.
 """
 
 import numpy as np
@@ -41,7 +41,6 @@ def infer_data_dimension(data: NDArray[np.float64]) -> int:
     >>> ell_tk.infer_data_dimension(np.zeros(100))
     1
     """
-
     return 1 if data.ndim == 1 else min(data.shape)
 
 
@@ -83,7 +82,6 @@ def covariance_to_correlation(
     >>> print(np.round(std_devs, 4))
     [2. 1.]
     """
-
     # compute normalizing matrix
     std_devs = np.sqrt(np.diag(covariance_mtx))
     S = np.outer(std_devs, std_devs)
@@ -128,7 +126,6 @@ def t_distribution_samplecount_loss_factor(df_target: float) -> float:
     >>> print(f"{ell_tk.t_distribution_samplecount_loss_factor(4.6):.4f}")
     4.7400
     """
-
     # precomputed loss values as a function of df
     tabulated_loss_factors = np.array(
         [
@@ -301,7 +298,6 @@ def z_score(
     >>> print(np.round(ell_tk.z_score(np.array([1.0, 2.0, 3.0]), 2.0, 0.5), 4))
     [-2.  0.  2.]
     """
-
     data_centered = data - loc
     return data_centered / disp
 
@@ -361,7 +357,6 @@ def point_weights_tdist_parametric(
     >>> print(np.round(f(data, 4.0, np.zeros(2), scatter), 4))
     [1.5    0.4615 0.4615]
     """
-
     # branch on distribution
     if np.isinf(df):
         # normal case
@@ -431,7 +426,6 @@ def mahal_explicit(
     >>> print(np.round(ma2, 4))
     [1.1429 0.5714 1.1429]
     """
-
     # branch on ndim
     if data.ndim == 1:
         return z_score(data, loc, np.sqrt(scatter)) ** 2
@@ -501,7 +495,6 @@ def mahal_estimated(
     >>> print(f"{ma2.mean():.4f}")  # N (J - 1) / J for unit weights
     2.9940
     """
-
     # location estimate
     loc_hat = weights.T.dot(data) / np.sum(weights)
 
@@ -564,7 +557,6 @@ def uv_studentt_centered_fit(
     >>> print(f"{nu:.4f}")  # Gaussian data reach the cap
     265.0000
     """
-
     nu, loc, disp = scipy.stats.t.fit(data, floc=0)
 
     return min(nu, nu_max), disp
@@ -637,7 +629,6 @@ def mv_studentt_elliptical_fit(
     >>> print(np.round(loc_hat, 1), w.shape)
     [ 1. -1.] (2000,)
     """
-
     # initialized weight vectors
     n_records = max(data.shape)
     n_dim = infer_data_dimension(data)
@@ -711,7 +702,6 @@ def studentt_to_gaussian_conversion(
     >>> print(np.round(ell_tk.studentt_to_gaussian_conversion(x, 5.0, 1.0), 4))
     [-1.6355  0.      1.6355]
     """
-
     uniform_data = scipy.stats.t.cdf(stt_data, df=nu, scale=disp)
     gaussian_data = scipy.stats.norm.ppf(uniform_data, loc=0, scale=1)
 

@@ -146,7 +146,7 @@ To resume:
 ### B. Commits (§8)
 - [x] 2. precise type annotations
 - [x] 3. complete numpy-style docstrings with examples
-- [ ] 4. module docstrings; ruff D rules
+- [x] 4. module docstrings; ruff D rules
 - [ ] 5. doctests via pytest; README usage example
 - [ ] 6. `py.typed` and classifier
 - [ ] 7. CHANGELOG and CLAUDE.md conventions
@@ -177,6 +177,7 @@ To resume:
 - **§3.7 References.** The existing Meucci references move from a `References` section into Notes, as §3.7 says.
 - **§3.8.2 precision of fitted values.** Optimizer and fixed-point estimates (`uv_studentt_centered_fit`, `mv_studentt_elliptical_fit`) are printed to 1 decimal, not 4, so the doctests don't depend on BLAS/LAPACK or scipy optimizer round-off across the CI Python matrix. Seeds were chosen so the printed values sit well away from a rounding boundary. Deterministic results still print to 4 decimals; integer results print as integers.
 - **Code unchanged by the docstring commit:** the module AST with docstrings stripped is identical before and after (scratchpad check).
+- **§6.1 ruff `D`.** Enabling `D` flagged only D202 (blank line after a function docstring) in `toolkit.py`; `ruff check --fix` removed those blank lines. `tests/**` ignores `D`, as planned.
 
 ## 10. Out of scope (follow-up issues)
 
