@@ -31,7 +31,7 @@ setup(
     url="https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit",
     # key meta
     version="0.2.0",
-    license="Apache License 2.0",
+    license="MIT",
     description="""Toolkit related to multivariate elliptical distributions.""",
     long_description=read("README.md"),
     long_description_content_type="text/markdown",
@@ -50,7 +50,7 @@ setup(
         "Development Status :: 4 - Beta",
         "Environment :: Console",
         "Intended Audience :: Science/Research",
-        "License :: OSI Approved :: Apache Software License",
+        "License :: OSI Approved :: MIT License",
         "Operating System :: OS Independent",
         "Programming Language :: Python :: 3.7",
         "Programming Language :: Python :: 3.8",

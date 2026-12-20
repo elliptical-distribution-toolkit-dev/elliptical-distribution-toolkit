@@ -32,8 +32,8 @@ test:
 
 about:
   home: "https://gitlab.com/elliptical_distribution_toolkit-dev/elliptical_distribution_toolkit"
-  license: Apache-2.0
-  license_family: "APACHE"
+  license: MIT
+  license_family: "MIT"
   license_file: LICENSE
   summary: Reference library for advanced eigenanalysis.
   dev_url: https://gitlab.com/elliptical_distribution_toolkit-dev/elliptical_distribution_toolkit
