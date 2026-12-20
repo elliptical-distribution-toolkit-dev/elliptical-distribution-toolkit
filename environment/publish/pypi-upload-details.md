@@ -1,6 +1,18 @@
 # PyPI Upload Instructions
 
-This document describes how to upload the elliptical-distribution-toolkit package to TestPyPI and PyPI. TestPyPI uploads run from GitLab CI (below); PyPI publishing is manual, from a local checkout, and the manual TestPyPI script remains as a fallback.
+This document describes how to upload the elliptical-distribution-toolkit package to TestPyPI and PyPI. Both run from GitLab CI through trusted publishing (below). The manual scripts, from a local checkout, remain as a fallback.
+
+## PyPI from CI (trusted publishing)
+
+Run two pipelines on `main`, on the same commit:
+
+1. Input `publish: testpypi`: `publish-testpypi` uploads the sdist and wheel to TestPyPI, then `verify-testpypi` waits for the release on TestPyPI, installs it into a clean venv, runs `pytest tests` against the installed package and checks its metadata (version, `License-Expression: MIT`, `Requires-Python: >=3.12`, `py.typed`).
+2. Input `publish: pypi`: the same two jobs (the TestPyPI upload is skipped, files already exist), then `publish-pypi`. It refuses a pre-release or a set `DEV_VERSION`, checks that every file in `dist/` has the sha256 TestPyPI lists for it (`scripts/testpypi-check identity`), and uploads to PyPI with `--check-url`.
+
+PyPI never accepts a version twice, so 2 runs only after 1 is green.
+
+- **Trusted publisher on pypi.org:** type GitLab, namespace `elliptical-distribution-toolkit-dev`, project `elliptical-distribution-toolkit`, pipeline file `.gitlab-ci.yml`, environment `pypi`.
+- **Token variable:** pypi.org's audience is `pypi`, so the job's `id_tokens` entry is `PYPI_ID_TOKEN` with `aud: pypi`.
 
 ## TestPyPI from CI (trusted publishing)
 
@@ -19,7 +31,7 @@ The `publish-testpypi` job in `.gitlab-ci.yml` uploads the sdist and wheel built
 3. [uv](https://docs.astral.sh/uv/) installed. The scripts run twine through `uvx`, so twine is not a project dependency.
 4. API tokens in `~/.pypirc`. Copy `.pypirc-template` from the repo root to `~/.pypirc`, fill in the tokens and run `chmod 600 ~/.pypirc`. The scripts use the repository names `testpypi_elltk` and `pypi_elltk` defined there.
 
-## Upload Process
+## Manual upload (fallback)
 
 Each script reads the version with `uv version --short`, builds the sdist and wheel with `uv build`, and uploads the files for that version from `dist/` with `uvx twine upload`.
 

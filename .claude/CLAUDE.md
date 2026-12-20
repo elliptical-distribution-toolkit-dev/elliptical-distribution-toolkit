@@ -5,14 +5,14 @@ Tools for multivariate elliptical distributions (Gaussian and Student-t), publis
 
 ## Active work
 
-Issue #5 adds a `publish-testpypi` CI job that uploads the pipeline's sdist and wheel to TestPyPI
-through GitLab trusted publishing (OIDC). Library behaviour is unchanged. The plan and its
-progress checklist are in `docs/development/testpypi-publishing-plan.md` on branch
-`feature/issue-5.01`. Resume from the first unticked item in §9 of the plan. Issue #6 (release
-0.3.0, `docs/development/release-0.3.0-plan.md`) follows in the same session.
+Issue #6 releases 0.3.0: CI publishes to TestPyPI, verifies the release there, then publishes
+byte-identical files to PyPI through trusted publishing. The plan and its progress checklist are
+in `docs/development/release-0.3.0-plan.md` on the newest `feature/issue-6.MM` branch (or `main`).
+Resume from the first unticked item in §9 of the plan.
 
 Completed: issue #3 (MIT relicense and modernization), `docs/development/modernization-plan.md`;
-issue #4 (docstrings and typing), `docs/development/docstrings-and-typing-plan.md`.
+issue #4 (docstrings and typing), `docs/development/docstrings-and-typing-plan.md`; issue #5
+(TestPyPI publishing from CI), `docs/development/testpypi-publishing-plan.md`.
 
 ## Package Structure
 
@@ -64,14 +64,25 @@ Tests live in `tests/test_toolkit.py` and import the installed package.
 
 ## Publishing
 
-- **TestPyPI: from CI, through trusted publishing (OIDC).** Run a pipeline on `main` with the
-  pipeline input `publish: testpypi`: from a cloud session with the connector's `save_pipeline`
-  (ref `main`, `inputs`), or from the GitLab UI (Build → Pipelines → New pipeline). The project
-  doesn't allow pipeline variables, so use inputs; they set the `PUBLISH` and `DEV_VERSION`
-  variables. The `publish-testpypi` job uploads the pipeline's sdist and wheel; `--check-url`
-  makes a re-run idempotent. For a proof upload, add the input `dev_version: 0.3.0.devN`: the
+TestPyPI and PyPI both publish from CI through trusted publishing (OIDC); no token is stored.
+Run a pipeline on `main` with the pipeline input `publish`: from a cloud session with the
+connector's `save_pipeline` (ref `main`, `inputs`), or from the GitLab UI (Build → Pipelines →
+New pipeline). The project doesn't allow pipeline variables, so use inputs; they set the
+`PUBLISH` and `DEV_VERSION` variables.
+
+| `publish` | jobs after `build` |
+|---|---|
+| (empty) | none |
+| `testpypi` | `publish-testpypi` → `verify-testpypi` |
+| `pypi` | `publish-testpypi` → `verify-testpypi` → `publish-pypi` |
+
+- **Order:** `testpypi` first, then `pypi`, on the same `main` commit. `verify-testpypi` installs
+  the release from TestPyPI into a clean venv and runs the tests and metadata checks;
+  `publish-pypi` uploads only files whose sha256 matches TestPyPI's and refuses pre-releases.
+  `--check-url` makes re-runs idempotent. PyPI is irreversible: never run `publish: pypi`
+  unless `verify-testpypi` and the identity check can pass in that same pipeline.
+- **Proof uploads:** add the input `dev_version: X.Y.Z.devN` with `publish: testpypi`; the
   `build` job builds that version without committing it. Each `N` can be used only once.
-- **PyPI: manual**, from a local checkout with `environment/publish/publish-to-pypi`, using
-  credentials in `~/.pypirc` (see `.pypirc-template`), until the author decides otherwise.
-  `environment/publish/publish-to-testpypi` remains as a manual fallback.
+- **Fallback:** the manual scripts `environment/publish/publish-to-testpypi` and
+  `publish-to-pypi`, using credentials in `~/.pypirc` (see `.pypirc-template`).
 - Details: `environment/publish/pypi-upload-details.md`.

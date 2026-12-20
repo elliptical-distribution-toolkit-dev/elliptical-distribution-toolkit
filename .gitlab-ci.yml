@@ -2,10 +2,11 @@ spec:
   inputs:
     publish:
       description: >
-        Where a main pipeline publishes: "" (nowhere) or "testpypi".
-        Admitted only on main, from an api or web pipeline.
+        How far a main pipeline publishes: "" (nowhere), "testpypi"
+        (publish and verify on TestPyPI) or "pypi" (TestPyPI, verify, then
+        PyPI). Admitted only on main, from an api or web pipeline.
       default: ""
-      regex: ^(testpypi)?$
+      regex: ^(testpypi|pypi)?$
     dev_version:
       description: >
         Optional PEP 440 dev release (e.g. 0.3.0.dev1) that the build job
@@ -23,12 +24,14 @@ spec:
 #   - merge to main, tag, web   -> pipeline
 #   - api (connector save_pipeline) -> pipeline
 #
-# Publishing to TestPyPI: run a pipeline on main (api or web) with the
-# input publish=testpypi; the input dev_version=0.3.0.devN overrides the
-# built version (never committed). Inputs, not pipeline variables, because
-# the project does not allow pipeline variables to be set. They feed the
-# PUBLISH and DEV_VERSION variables. Authentication is trusted publishing
-# (OIDC).
+# Publishing: run a pipeline on main (api or web) with the input
+# publish=testpypi (publish-testpypi -> verify-testpypi), then
+# publish=pypi (the same, then publish-pypi). The input
+# dev_version=0.3.0.devN overrides the built version for TestPyPI proof
+# runs (never committed; publish-pypi refuses it). Inputs, not pipeline
+# variables, because the project does not allow pipeline variables to be
+# set. They feed the PUBLISH and DEV_VERSION variables. Authentication is
+# trusted publishing (OIDC).
 
 workflow:
   rules:
@@ -144,7 +147,7 @@ publish-testpypi:
       aud: testpypi
   rules:
     - if: >
-        $PUBLISH == "testpypi" &&
+        ($PUBLISH == "testpypi" || $PUBLISH == "pypi") &&
         $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH &&
         ($CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "web")
   script:
@@ -154,6 +157,75 @@ publish-testpypi:
       --trusted-publishing always
       --publish-url https://test.pypi.org/legacy/
       --check-url https://test.pypi.org/simple/
+      dist/*
+
+# Install the release from TestPyPI into a clean venv and run the test
+# suite and metadata checks against it.
+verify-testpypi:
+  stage: publish
+  needs:
+    - job: publish-testpypi
+  rules:
+    - if: >
+        ($PUBLISH == "testpypi" || $PUBLISH == "pypi") &&
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH &&
+        ($CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "web")
+  script:
+    - >
+      if [ -n "${DEV_VERSION:-}" ]; then
+      uv version --frozen "$DEV_VERSION";
+      fi
+    - VERSION=$(uv version --frozen --short)
+    - echo "verifying $VERSION"
+    - scripts/testpypi-check wait "$VERSION"
+    - uv venv /tmp/verify
+    - >
+      uv pip install --python /tmp/verify/bin/python --refresh
+      --index-url https://test.pypi.org/simple/
+      --extra-index-url https://pypi.org/simple/
+      --index-strategy unsafe-best-match
+      "elliptical-distribution-toolkit==$VERSION"
+    - uv pip install --python /tmp/verify/bin/python pytest
+    - /tmp/verify/bin/python -m pytest tests -p no:cacheprovider
+    - /tmp/verify/bin/python scripts/testpypi-check metadata "$VERSION"
+
+# uv reads the OIDC token from <AUD>_ID_TOKEN; PyPI's audience is "pypi".
+# Uploads only files byte-identical to those verified on TestPyPI.
+publish-pypi:
+  stage: publish
+  needs:
+    - job: build
+      artifacts: true
+    - job: verify-testpypi
+  environment:
+    name: pypi
+    url: https://pypi.org/project/elliptical-distribution-toolkit/
+    deployment_tier: production
+  id_tokens:
+    PYPI_ID_TOKEN:
+      aud: pypi
+  rules:
+    - if: >
+        $PUBLISH == "pypi" &&
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH &&
+        ($CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "web")
+  script:
+    - >
+      if [ -n "${DEV_VERSION:-}" ]; then
+      echo "refusing: DEV_VERSION is set ($DEV_VERSION)"; exit 1;
+      fi
+    - VERSION=$(uv version --frozen --short)
+    - >
+      case "$VERSION" in
+      *dev*|*a*|*b*|*rc*)
+      echo "refusing: $VERSION is not a final release"; exit 1;;
+      esac
+    - ls -l dist/
+    - scripts/testpypi-check identity "$VERSION" dist/*
+    - >
+      uv publish
+      --trusted-publishing always
+      --check-url https://pypi.org/simple/
       dist/*
 
 secret_detection:

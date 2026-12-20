@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Release checks for the TestPyPI -> PyPI publish path in CI.
+
+Standard library only. Subcommands:
+
+wait VERSION
+    Poll TestPyPI's JSON API until VERSION is listed (at most 5 minutes).
+metadata VERSION
+    Check the installed distribution's metadata. Run it with the Python
+    of the venv that installed the package from TestPyPI.
+identity VERSION FILE...
+    Check that each FILE's sha256 equals the digest TestPyPI lists for the
+    file of the same name, and that TestPyPI lists no other files.
+
+Exits non-zero on any failure.
+"""
+
+import hashlib
+import json
+import pathlib
+import sys
+import time
+import urllib.error
+import urllib.request
+
+DIST = "elliptical-distribution-toolkit"
+PACKAGE = "elliptical_distribution_toolkit"
+JSON_URL = "https://test.pypi.org/pypi/{dist}/{version}/json"
+WAIT_SECONDS = 300
+POLL_SECONDS = 10
+
+
+def fetch_release(version):
+    """Return TestPyPI's JSON for VERSION, or None on a 404."""
+    url = JSON_URL.format(dist=DIST, version=version)
+    try:
+        with urllib.request.urlopen(url, timeout=30) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return None
+        raise
+
+
+def wait(version):
+    """Poll until VERSION is on TestPyPI."""
+    deadline = time.monotonic() + WAIT_SECONDS
+    while True:
+        release = fetch_release(version)
+        if release is not None and release["urls"]:
+            names = ", ".join(u["filename"] for u in release["urls"])
+            print(f"TestPyPI lists {version}: {names}")
+            return 0
+        if time.monotonic() > deadline:
+            print(f"{version} not on TestPyPI after {WAIT_SECONDS} s")
+            return 1
+        time.sleep(POLL_SECONDS)
+
+
+def metadata(version):
+    """Check the installed distribution against the release requirements."""
+    import importlib.metadata as im
+    import importlib.util
+
+    meta = im.metadata(DIST)
+    spec = importlib.util.find_spec(PACKAGE)
+    pkg_dir = pathlib.Path(spec.origin).parent
+    checks = [
+        ("version", im.version(DIST), version),
+        ("License-Expression", meta.get("License-Expression"), "MIT"),
+        ("Requires-Python", meta.get("Requires-Python"), ">=3.12"),
+        ("py.typed", (pkg_dir / "py.typed").is_file(), True),
+    ]
+    failed = 0
+    for name, actual, expected in checks:
+        ok = actual == expected
+        failed += not ok
+        status = "ok" if ok else "FAIL"
+        print(f"{status}: {name} = {actual!r} (expected {expected!r})")
+    print(f"installed from {pkg_dir}")
+    return 1 if failed else 0
+
+
+def identity(version, files):
+    """Compare local file digests with TestPyPI's digests for VERSION."""
+    release = fetch_release(version)
+    if release is None:
+        print(f"{version} not on TestPyPI")
+        return 1
+    remote = {u["filename"]: u["digests"]["sha256"] for u in release["urls"]}
+    local = {}
+    for file in files:
+        path = pathlib.Path(file)
+        local[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    failed = 0
+    for name in sorted(set(local) | set(remote)):
+        here, there = local.get(name), remote.get(name)
+        ok = here is not None and here == there
+        failed += not ok
+        status = "ok" if ok else "FAIL"
+        print(f"{status}: {name} local={here} testpypi={there}")
+    if not local:
+        print("no local files given")
+        failed += 1
+    return 1 if failed else 0
+
+
+def main(argv):
+    """Dispatch a subcommand."""
+    if len(argv) < 2:
+        print(__doc__)
+        return 2
+    command, version, rest = argv[0], argv[1], argv[2:]
+    if command == "wait" and not rest:
+        return wait(version)
+    if command == "metadata" and not rest:
+        return metadata(version)
+    if command == "identity":
+        return identity(version, rest)
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
