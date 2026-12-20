@@ -346,9 +346,9 @@ To resume:
 - [x] 6. `uv version --short` prints `0.2.0`
 
 ### E. GitLab
-- [ ] `.gitlab-ci.yml` passes `validate_ci_file`
-- [ ] Branch pipeline green: lint, pytest 3.12/3.13/3.14, build, secret_detection
-- [ ] MR opened into `main` with `Closes #3`
+- [x] `.gitlab-ci.yml` passes `validate_ci_file`
+- [x] Branch pipeline green: lint, pytest 3.12/3.13/3.14, build, secret_detection
+- [x] MR opened into `main` with `Closes #3`
 - [ ] MR pipeline green
 - [ ] MR merged with a merge commit (not squash); source branch deleted; #3 closed
 
@@ -363,3 +363,5 @@ To resume:
 - ruff: besides autofixes, commit 8 hand-wraps six E501 lines in the tests and adds per-file ignores: F401 in `__init__.py` (public re-exports) and NPY002 in `tests/` (the seeded legacy RNG keeps regression values fixed). Library code changes are limited to the `X | Y` annotations, import order and a raw docstring.
 - conda-forge recipe: `host` pins `python {{ python_min }}` (exact), per the conda-forge `python_min` convention, rather than `>=`; `run` uses `>={{ python_min }}`.
 - Verification check 5 was run in the cloud session with the session's proxy CA injected through a local-only build context; the committed `Dockerfile` has no such change.
+- Branch pipeline (green): https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/pipelines/3223802409
+- MR: https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/merge_requests/1
