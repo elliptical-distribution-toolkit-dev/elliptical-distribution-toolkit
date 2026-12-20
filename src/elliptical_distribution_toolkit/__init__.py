@@ -1,9 +1,10 @@
-"""
--------------------------------------------------------------------------------
+"""Tools for multivariate elliptical distributions.
 
-`elliptical_distribution_toolkit` package top-level import
-
--------------------------------------------------------------------------------
+The package covers the multivariate Gaussian and Student-t distributions:
+Mahalanobis distances with given or estimated parameters, robust Student-t
+location and scatter estimation, point weights, univariate Student-t fits
+and conversion to Gaussian, and sample-count bounds on the sample variance.
+All public functions are re-exported here from `toolkit`.
 """
 
 from importlib.metadata import version as _version

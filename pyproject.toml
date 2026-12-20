@@ -27,6 +27,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering",
+    "Typing :: Typed",
 ]
 dependencies = [
     "numpy",                    # array math throughout
@@ -55,8 +56,9 @@ packages = ["src/elliptical_distribution_toolkit"]
 # tools
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-addopts = "--import-mode=importlib"
+testpaths = ["tests", "src", "README.md"]
+addopts = "--import-mode=importlib --doctest-modules --doctest-glob=README.md"
+doctest_optionflags = ["NORMALIZE_WHITESPACE", "ELLIPSIS"]
 
 [tool.ruff]
 line-length = 80                 # matches the former [tool.black] line-length
@@ -70,8 +72,12 @@ select = [
     "B",                         # bugbear
     "UP",                        # pyupgrade to the 3.12 floor (e.g. Union[X, Y] -> X | Y)
     "NPY",                       # numpy deprecations
+    "D",                         # pydocstyle, numpy convention
 ]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
 
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]         # re-exports of the public API
-"tests/*" = ["NPY002"]           # legacy seeded RNG keeps the regression values fixed
+"tests/**" = ["NPY002", "D"]     # legacy seeded RNG; test docstrings not required

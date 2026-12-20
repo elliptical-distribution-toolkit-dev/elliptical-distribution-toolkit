@@ -5,9 +5,13 @@ Tools for multivariate elliptical distributions (Gaussian and Student-t), publis
 
 ## Active work
 
-Issue #3 relicenses the package to MIT and modernizes packaging, the dev environment, lint and
-CI. The plan and its progress checklist are in `docs/development/modernization-plan.md` on
-branch `feature/issue-3.01`. Resume from the first unticked item in §15 of the plan.
+Issue #4 completes the numpy-style docstrings and precise type hints in `toolkit.py`, adds a
+`py.typed` marker, enables ruff `D` rules and runs doctests in CI. Library behaviour is
+unchanged. The plan and its progress checklist are in
+`docs/development/docstrings-and-typing-plan.md` on branch `feature/issue-4.01`. Resume from the
+first unticked item in §9 of the plan.
+
+Completed: issue #3 (MIT relicense and modernization), `docs/development/modernization-plan.md`.
 
 ## Package Structure
 
@@ -35,6 +39,8 @@ Tests live in `tests/test_toolkit.py` and import the installed package.
   Versions come from `uv lock`; a constraint is added only when the code needs it, with a
   comment saying why.
 - Lint and format: ruff, line length 80.
+- Docstrings: numpy style, enforced by ruff `D` (numpy convention). Every public function has a
+  runnable, deterministic Examples section; the examples and `README.md` run as doctests under pytest.
 - Executable scripts have no file extension (`scripts/make-venv`). The shebang identifies the
   language.
 - The dev venv lives outside the repo at `~/venvs/venv-elltk`, symlinked in as `venv`. All

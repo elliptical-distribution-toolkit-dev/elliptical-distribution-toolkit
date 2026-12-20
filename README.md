@@ -36,6 +36,23 @@ Once installed, the package is importable to Python:
 
 ```python
 >>> import elliptical_distribution_toolkit as ell_tk
+
+```
+
+### Usage
+
+Squared Mahalanobis distances of a seeded Gaussian sample, against the location and scatter it was drawn from. For N = 2 dimensions the distances are chi-squared with 2 degrees of freedom: their mean is close to 2, and about 95% of the points fall inside the 95% ellipse (`Ma2 < 5.991`).
+
+```python
+>>> import numpy as np
+>>> loc = np.array([1.0, -2.0])
+>>> scatter = np.array([[1.0, -1.2], [-1.2, 4.0]])
+>>> rng = np.random.default_rng(42)
+>>> data = loc + rng.standard_normal((10_000, 2)) @ np.linalg.cholesky(scatter).T
+>>> ma2 = ell_tk.mahal_explicit(data, loc, scatter)
+>>> print(ma2.shape, f"{ma2.mean():.4f}", f"{np.mean(ma2 < 5.991):.4f}")
+(10000,) 2.0189 0.9481
+
 ```
 
 ## Package Dependency
