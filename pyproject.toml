@@ -55,8 +55,9 @@ packages = ["src/elliptical_distribution_toolkit"]
 # tools
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-addopts = "--import-mode=importlib"
+testpaths = ["tests", "src", "README.md"]
+addopts = "--import-mode=importlib --doctest-modules --doctest-glob=README.md"
+doctest_optionflags = ["NORMALIZE_WHITESPACE", "ELLIPSIS"]
 
 [tool.ruff]
 line-length = 80                 # matches the former [tool.black] line-length

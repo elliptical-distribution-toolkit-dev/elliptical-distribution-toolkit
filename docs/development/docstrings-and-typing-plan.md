@@ -147,7 +147,7 @@ To resume:
 - [x] 2. precise type annotations
 - [x] 3. complete numpy-style docstrings with examples
 - [x] 4. module docstrings; ruff D rules
-- [ ] 5. doctests via pytest; README usage example
+- [x] 5. doctests via pytest; README usage example
 - [ ] 6. `py.typed` and classifier
 - [ ] 7. CHANGELOG and CLAUDE.md conventions
 
@@ -178,6 +178,8 @@ To resume:
 - **§3.8.2 precision of fitted values.** Optimizer and fixed-point estimates (`uv_studentt_centered_fit`, `mv_studentt_elliptical_fit`) are printed to 1 decimal, not 4, so the doctests don't depend on BLAS/LAPACK or scipy optimizer round-off across the CI Python matrix. Seeds were chosen so the printed values sit well away from a rounding boundary. Deterministic results still print to 4 decimals; integer results print as integers.
 - **Code unchanged by the docstring commit:** the module AST with docstrings stripped is identical before and after (scratchpad check).
 - **§6.1 ruff `D`.** Enabling `D` flagged only D202 (blank line after a function docstring) in `toolkit.py`; `ruff check --fix` removed those blank lines. `tests/**` ignores `D`, as planned.
+- **§6.2 pytest.** The planned configuration works as written under `--import-mode=importlib`: 11 doctest items from `toolkit.py`, 1 from `README.md`, no duplicate-module error, so the `--pyargs` fallback is not taken. `.gitlab-ci.yml` is unchanged.
+- **§7 README doctest.** A doctest reads the closing Markdown fence as expected output, so each `python` block in the README ends with a blank line before its closing fence. The usage sample is drawn as `loc + Z @ cholesky(scatter).T` rather than with `rng.multivariate_normal`, whose SVD path is more exposed to LAPACK differences.
 
 ## 10. Out of scope (follow-up issues)
 
