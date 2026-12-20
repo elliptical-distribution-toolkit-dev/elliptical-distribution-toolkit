@@ -65,11 +65,12 @@ Tests live in `tests/test_toolkit.py` and import the installed package.
 ## Publishing
 
 - **TestPyPI: from CI, through trusted publishing (OIDC).** Run a pipeline on `main` with the
-  variable `PUBLISH=testpypi`: from a cloud session with the connector's `save_pipeline` (ref
-  `main`), or from the GitLab UI (Build → Pipelines → New pipeline). The `publish-testpypi` job
-  uploads the pipeline's sdist and wheel; `--check-url` makes a re-run idempotent. For a proof
-  upload, add `DEV_VERSION=0.3.0.devN`: the `build` job builds that version without committing it.
-  Each `N` can be used only once.
+  pipeline input `publish: testpypi`: from a cloud session with the connector's `save_pipeline`
+  (ref `main`, `inputs`), or from the GitLab UI (Build → Pipelines → New pipeline). The project
+  doesn't allow pipeline variables, so use inputs; they set the `PUBLISH` and `DEV_VERSION`
+  variables. The `publish-testpypi` job uploads the pipeline's sdist and wheel; `--check-url`
+  makes a re-run idempotent. For a proof upload, add the input `dev_version: 0.3.0.devN`: the
+  `build` job builds that version without committing it. Each `N` can be used only once.
 - **PyPI: manual**, from a local checkout with `environment/publish/publish-to-pypi`, using
   credentials in `~/.pypirc` (see `.pypirc-template`), until the author decides otherwise.
   `environment/publish/publish-to-testpypi` remains as a manual fallback.

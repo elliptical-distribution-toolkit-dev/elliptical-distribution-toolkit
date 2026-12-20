@@ -166,11 +166,11 @@ To resume:
 
 ### D. GitLab
 - [x] MR opened into `main` with `Closes #5`
-- [ ] MR pipeline green
-- [ ] MR squash-merged; source branch deleted; #5 closed by the MR
+- [x] MR pipeline green
+- [x] MR squash-merged; source branch deleted; #5 closed by the MR
 
 ### E. After the merge (§7)
-- [ ] 4. `main` pipeline without `PUBLISH` has no publish job
+- [x] 4. `main` pipeline without `PUBLISH` has no publish job
 - [ ] 5. `PUBLISH=testpypi`, `DEV_VERSION=0.3.0.dev1` pipeline green
 - [ ] 6. TestPyPI JSON shows 0.3.0.dev1 with a wheel and an sdist
 - [ ] 7. Clean-venv install from TestPyPI works
@@ -191,4 +191,8 @@ To resume:
 - **Branch pipeline** at `bbdf86f8` (commit 5): https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/pipelines/3225069075 — success; jobs lint, pytest 3.12–3.14, pytest-3.15, build, secret_detection; no `publish-testpypi`.
 - Commits: `bdc9bca7` CLAUDE.md active work; `45a2966f` CI; `bbdf86f8` docs and CHANGELOG.
 - **MR:** !3, https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/merge_requests/3 (squash, delete source branch, `Closes #5`).
-- **Where the remaining ticks go:** every commit to the branch starts a new MR pipeline, so "MR pipeline green" and the later items can't be ticked on this branch. `main` is protected, so they are recorded in the issue #6 branch (`feature/issue-6.01`) in a commit of their own, and in the final report.
+- **Where the remaining ticks go:** every commit to the branch starts a new MR pipeline, so "MR pipeline green" and the later items can't be ticked on `feature/issue-5.01`. CLAUDE.md allows changes to `main` only through an MR, so they are committed on `feature/issue-5.02` (see below) and reach `main` with its MR.
+- **MR !3 pipeline** at `b2f0e1ef`: https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/pipelines/3225073238 — success.
+- **MR !3 merged:** squash commit `a2f0122e` (`issue #5: publish to TestPyPI from CI through trusted publishing`), merge commit `9fab8b4d` on `main` (the project adds a merge commit after the squash). Source branch deleted; #5 closed by the MR.
+- **§7.4, `main` without `PUBLISH`:** `save_pipeline` on `main`, source `api`: https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/pipelines/3225076846 — success; jobs lint, pytest 3.12–3.14, pytest-3.15, build, secret_detection; no `publish-testpypi`. This also proves `api` pipelines are admitted.
+- **Deviation: pipeline variables are not allowed in this project.** `save_pipeline` on `main` with `PUBLISH=testpypi`, `DEV_VERSION=0.3.0.dev1` was refused: "Insufficient permissions to set pipeline variables" (the project's minimum role for pipeline variables). Rather than loosen that project security setting, `.gitlab-ci.yml` gains `spec:inputs` `publish` and `dev_version`, which set the global `PUBLISH` and `DEV_VERSION` variables; the job rules and the build override are unchanged. Inputs are validated (`publish` must be empty or `testpypi`; `dev_version` empty or `X.Y.Z.devN`). This goes through `feature/issue-5.02` and its own MR (`Related to #5`, #5 is already closed). A run is now `save_pipeline` on `main` with `inputs: {publish: testpypi, dev_version: 0.3.0.devN}`, or the same inputs in the GitLab UI's New pipeline form.

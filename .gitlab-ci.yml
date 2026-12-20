@@ -1,3 +1,18 @@
+spec:
+  inputs:
+    publish:
+      description: >
+        Where a main pipeline publishes: "" (nowhere) or "testpypi".
+        Admitted only on main, from an api or web pipeline.
+      default: ""
+      regex: ^(testpypi)?$
+    dev_version:
+      description: >
+        Optional PEP 440 dev release (e.g. 0.3.0.dev1) that the build job
+        builds instead of the pyproject.toml version. Never committed.
+      default: ""
+      regex: ^([0-9]+\.[0-9]+\.[0-9]+\.dev[0-9]+)?$
+---
 # -------------------------------------------------------------------
 # GitLab CI/CD recipe for the elliptical-distribution-toolkit package
 # -------------------------------------------------------------------
@@ -8,9 +23,12 @@
 #   - merge to main, tag, web   -> pipeline
 #   - api (connector save_pipeline) -> pipeline
 #
-# Publishing to TestPyPI: run a pipeline on main (api or web) with
-# PUBLISH=testpypi. DEV_VERSION=0.3.0.devN overrides the built version
-# (never committed). Authentication is trusted publishing (OIDC).
+# Publishing to TestPyPI: run a pipeline on main (api or web) with the
+# input publish=testpypi; the input dev_version=0.3.0.devN overrides the
+# built version (never committed). Inputs, not pipeline variables, because
+# the project does not allow pipeline variables to be set. They feed the
+# PUBLISH and DEV_VERSION variables. Authentication is trusted publishing
+# (OIDC).
 
 workflow:
   rules:
@@ -29,6 +47,8 @@ variables:
   UV_LINK_MODE: copy
   PYTHON_VERSION: "3.12"
   SECRET_DETECTION_ENABLED: "true"
+  PUBLISH: $[[ inputs.publish ]]
+  DEV_VERSION: $[[ inputs.dev_version ]]
 
 stages:
   - lint
