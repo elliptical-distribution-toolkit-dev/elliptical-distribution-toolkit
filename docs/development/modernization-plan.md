@@ -316,15 +316,15 @@ To resume:
 - [x] Issue #3 opened
 - [x] 1. Relicense commit
 - [x] 2. Plan and `.claude/CLAUDE.md` on the branch
-- [ ] Author says go
+- [x] Author says go
 
 ### B. Setup
-- [ ] Repo cloned (cloud session or local)
-- [ ] `uv python install 3.12` works
-- [ ] Docker daemon usable (`docker info`); if not, check 5 is done on another machine
+- [x] Repo cloned (cloud session or local)
+- [x] `uv python install 3.12` works
+- [x] Docker daemon usable (`docker info`); if not, check 5 is done on another machine
 
 ### C. Commits (§14)
-- [ ] 3. remove sync leftovers, conda env file and unused CI file
+- [x] 3. remove sync leftovers, conda env file and unused CI file
 - [ ] 4. pyproject to PEP 621 + hatchling; single-source version
 - [ ] 5. uv.lock, .python-version, make-venv, .envrc, gitignore
 - [ ] 6. ruff config; remove black config
