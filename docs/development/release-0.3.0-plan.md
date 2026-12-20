@@ -152,18 +152,18 @@ To resume:
 
 ### C. GitLab (6.01)
 - [x] Branch pipeline green; no publish jobs in it
-- [ ] MR opened into `main` (`Related to #6`)
-- [ ] MR pipeline green
-- [ ] MR squash-merged; source branch deleted
+- [x] MR opened into `main` (`Related to #6`)
+- [x] MR pipeline green
+- [x] MR squash-merged; source branch deleted
 
 ### D. Release (§7)
-- [ ] 1. Post-merge `main` pipeline green, without publish jobs
-- [ ] 2. `PUBLISH=testpypi`: publish and verify green; 0.3.0 on TestPyPI
-- [ ] 3. `PUBLISH=pypi`: identity check passed; 0.3.0 on PyPI
-- [ ] 4. Independent clean-venv install from PyPI works; metadata correct
+- [x] 1. Post-merge `main` pipeline green, without publish jobs
+- [x] 2. `PUBLISH=testpypi`: publish and verify green; 0.3.0 on TestPyPI
+- [x] 3. `PUBLISH=pypi`: identity check passed; 0.3.0 on PyPI
+- [x] 4. Independent clean-venv install from PyPI works; metadata correct
 
 ### E. Record (6.02)
-- [ ] 7. Results committed on `feature/issue-6.02`
+- [x] 7. Results committed on `feature/issue-6.02`
 - [ ] MR (`Closes #6`) green and squash-merged; branch deleted
 
 ### F. Hand-off
@@ -184,7 +184,21 @@ To resume:
 - **Version bump:** `uv version --bump minor` in the session changed one line in each of `pyproject.toml` and `uv.lock` (0.2.0 → 0.3.0); `uv lock --check` passes. The same two edits were committed through the connector.
 - **Commits on `feature/issue-6.01`:** `678d28e6` CLAUDE.md active work; `81b7ab86` verify-testpypi and publish-pypi jobs (+ `scripts/testpypi-check`); `f7621cba` version 0.3.0; `76560274` CHANGELOG 0.3.0 (dated 2026-12-20) and recipe version; `a94e9382` publishing docs.
 - **Branch pipeline** at `a94e9382`: https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/pipelines/3225117297 — success; jobs lint, pytest 3.12–3.14, pytest-3.15, build, secret_detection; no publish jobs.
-- **Ticks after the MR opens** (MR pipeline green, merged) and §9 D–E are committed on `feature/issue-6.02`, since each commit here starts a new MR pipeline and `main` takes changes only through an MR.
+- **Ticks after the MR opens** (MR pipeline green, merged) and §9 D–E are committed on `feature/issue-6.02`, since each commit here starts a new MR pipeline and `main` takes changes only through an MR. "MR opened" is ticked there too, to avoid one more pipeline cycle on 6.01.
+- **MR !6** (`feature/issue-6.01`): https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/merge_requests/6; MR pipeline at `6e4ab6e1`: https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/pipelines/3225122812 — success. Squash-merged: squash commit `1d7a3faf`, merge commit `9c34e479` on `main` (the project adds a merge commit after the squash). Branch deleted.
+- **§7.1:** post-merge push pipeline on `main` at `9c34e479`: https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/pipelines/3225129255 — success, no publish jobs.
+- **§7.2, `publish: testpypi`:** https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/pipelines/3225138926 at `9c34e479` — success after one job retry. `publish-testpypi` (job 19161128072) uploaded 0.3.0. The first `verify-testpypi` (job 19161128073) failed: `testpypi-check wait` saw 0.3.0 in the JSON API, but a second later TestPyPI's simple index (which uv resolves against) didn't list it yet ("no version of elliptical-distribution-toolkit==0.3.0"). Once the simple index listed both files, a retry of the same pipeline's failed job (job 19161192194) passed: 15 tests against the installed package, and metadata version 0.3.0, `License-Expression` MIT, `Requires-Python` >=3.12, `py.typed` present. https://test.pypi.org/project/elliptical-distribution-toolkit/0.3.0/ exists.
+  - TestPyPI 0.3.0 files: `elliptical_distribution_toolkit-0.3.0-py3-none-any.whl` sha256 `30b0974da9bd666115d0d3ef835a9be9341dff1bd24303164093f43c69224117`; `elliptical_distribution_toolkit-0.3.0.tar.gz` sha256 `028c9833ec0936d72691e36100916741158799d5a971611142cc71b0acd8b9e7`.
+  - **Follow-up (after 0.3.0 is on PyPI):** `testpypi-check wait` should also poll `https://test.pypi.org/simple/elliptical-distribution-toolkit/` for the version's files. It is not changed now, because any change to `main` changes the sdist (see below).
+- **§7.3, `publish: pypi`: BLOCKED, §8.1.** https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/pipelines/3225151758 at `9c34e479`. `publish-testpypi` skipped the existing files and `verify-testpypi` passed again. In `publish-pypi` (job 19161208662), the guard passed and the **identity check passed** (both files' sha256 equal TestPyPI's, above). `uv publish` then failed to get a token: pypi.org answered 422 `invalid-publisher`, "valid token, but no corresponding publisher (Publisher with matching claims was not found)". **Nothing was uploaded; PyPI's latest is still 0.2.0.**
+  - Claims in the job's token: `sub` `project_path:elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit:ref_type:branch:ref:main`; `project_path` `elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit`; `ci_config_ref_uri` `gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit//.gitlab-ci.yml@refs/heads/main`; `environment` `pypi`; audience `pypi`.
+  - These match §1.3 exactly (namespace, project, `.gitlab-ci.yml`, environment `pypi`), so per §8.1 the session stops here and hands over to the author. The same CI path worked against test.pypi.org, so the likely cause is the publisher entry on pypi.org: missing, saved under another project or account, added as a pending publisher, or with a typo in one of its four fields.
+- **Why this MR is not merged yet (deviation from "squash-merge every MR").** The sdist contains `docs/` and `scripts/` (checked in TestPyPI's 0.3.0 sdist). Any merge to `main` changes the rebuilt sdist, so the identity check against TestPyPI's 0.3.0 would fail, and 0.3.0 could never be published to PyPI from CI. `main` must stay at `9c34e479` until 0.3.0 is on PyPI. This MR says `Related to #6`, not `Closes #6`, because the release isn't finished.
+- **Cause and fix:** the pypi.org publisher had been entered as `lliptical-distribution-toolkit-dev/lliptical-distribution-toolkit` (leading `e` missing from both names). The author replaced it with the §1.3 settings.
+- **§7.3, `publish: pypi`, second run:** https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/pipelines/3225175954 at `9c34e479` — success. `publish-testpypi` skipped the existing files, `verify-testpypi` passed, and `publish-pypi` (job 19161357782) passed the pre-release guard and the identity check, then uploaded both files. https://pypi.org/project/elliptical-distribution-toolkit/0.3.0/ exists.
+- **§7.4:** clean-venv install from PyPI in the session printed `0.3.0 [-1.  0.  1.]`. PyPI's JSON lists `license_expression` MIT and `requires_python` >=3.12. Its files are byte-identical to TestPyPI's: wheel `30b0974d…`, sdist `028c9833…`.
+- **Merging this MR:** now that 0.3.0 is on PyPI, `main` no longer has to stay at `9c34e479`, so this MR merges and closes #6.
+- **Tag:** `v0.3.0` should go on `9c34e479`, the `main` commit the release pipelines built (same tree as the squash commit `1d7a3faf`, which isn't on `main`'s first-parent line). Deviation from §7.6, which assumed the squash commit would be `main`'s head.
 
 ## 10. Out of scope
 
