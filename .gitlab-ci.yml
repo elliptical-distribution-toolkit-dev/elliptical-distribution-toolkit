@@ -6,10 +6,16 @@
 #   - push to a branch          -> branch pipeline
 #   - open MR                   -> MR pipeline (replaces the branch pipeline)
 #   - merge to main, tag, web   -> pipeline
+#   - api (connector save_pipeline) -> pipeline
+#
+# Publishing to TestPyPI: run a pipeline on main (api or web) with
+# PUBLISH=testpypi. DEV_VERSION=0.3.0.devN overrides the built version
+# (never committed). Authentication is trusted publishing (OIDC).
 
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_PIPELINE_SOURCE == "api"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
       when: never
@@ -28,6 +34,7 @@ stages:
   - lint
   - test
   - build
+  - publish
   - secret-detection
 
 default:
@@ -86,6 +93,10 @@ pytest-3.15:
 build:
   stage: build
   script:
+    - >
+      if [ -n "${DEV_VERSION:-}" ]; then
+      uv version --frozen "$DEV_VERSION";
+      fi
     - uv build
     - uv venv /tmp/smoke
     - uv pip install --python /tmp/smoke/bin/python dist/*.whl
@@ -96,6 +107,34 @@ build:
   artifacts:
     paths:
       - dist/
+
+# uv reads the OIDC token from <AUD>_ID_TOKEN; TestPyPI's audience is
+# "testpypi", so the variable must be TESTPYPI_ID_TOKEN.
+publish-testpypi:
+  stage: publish
+  needs:
+    - job: build
+      artifacts: true
+  environment:
+    name: testpypi
+    url: https://test.pypi.org/project/elliptical-distribution-toolkit/
+    deployment_tier: testing
+  id_tokens:
+    TESTPYPI_ID_TOKEN:
+      aud: testpypi
+  rules:
+    - if: >
+        $PUBLISH == "testpypi" &&
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH &&
+        ($CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "web")
+  script:
+    - ls -l dist/
+    - >
+      uv publish
+      --trusted-publishing always
+      --publish-url https://test.pypi.org/legacy/
+      --check-url https://test.pypi.org/simple/
+      dist/*
 
 secret_detection:
   stage: secret-detection

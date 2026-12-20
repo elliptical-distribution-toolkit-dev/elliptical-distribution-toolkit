@@ -5,13 +5,14 @@ Tools for multivariate elliptical distributions (Gaussian and Student-t), publis
 
 ## Active work
 
-Issue #4 completes the numpy-style docstrings and precise type hints in `toolkit.py`, adds a
-`py.typed` marker, enables ruff `D` rules and runs doctests in CI. Library behaviour is
-unchanged. The plan and its progress checklist are in
-`docs/development/docstrings-and-typing-plan.md` on branch `feature/issue-4.01`. Resume from the
-first unticked item in §9 of the plan.
+Issue #5 adds a `publish-testpypi` CI job that uploads the pipeline's sdist and wheel to TestPyPI
+through GitLab trusted publishing (OIDC). Library behaviour is unchanged. The plan and its
+progress checklist are in `docs/development/testpypi-publishing-plan.md` on branch
+`feature/issue-5.01`. Resume from the first unticked item in §9 of the plan. Issue #6 (release
+0.3.0, `docs/development/release-0.3.0-plan.md`) follows in the same session.
 
-Completed: issue #3 (MIT relicense and modernization), `docs/development/modernization-plan.md`.
+Completed: issue #3 (MIT relicense and modernization), `docs/development/modernization-plan.md`;
+issue #4 (docstrings and typing), `docs/development/docstrings-and-typing-plan.md`.
 
 ## Package Structure
 
@@ -55,12 +56,21 @@ Tests live in `tests/test_toolkit.py` and import the installed package.
 - Work happens on branches named `feature/issue-NNN.MM`: `NNN` is the issue number and `MM` is a
   two-digit sequence for successive branches on the same issue (`01`, `02`, …).
 - Changes reach `main` only through an MR. Claude may merge an MR once its pipeline is green,
-  using a merge commit (not squash) so individual commits stay in the history.
+  as a squash commit (the GitLab project requires squash), deleting the source branch. The MR
+  title is `issue #NNN: description`; it becomes the squash commit message, followed by the
+  `Co-Authored-By` trailer. The MR keeps the individual commits.
 - Every commit message begins with the issue number: `issue #NNN: description`.
   `environment/git-env/commit-msg-hook` enforces this locally.
 
 ## Publishing
 
-Manual, from a local checkout: `environment/publish/publish-to-testpypi`, then
-`environment/publish/publish-to-pypi`, using credentials in `~/.pypirc` (see `.pypirc-template`
-and `environment/publish/pypi-upload-details.md`).
+- **TestPyPI: from CI, through trusted publishing (OIDC).** Run a pipeline on `main` with the
+  variable `PUBLISH=testpypi`: from a cloud session with the connector's `save_pipeline` (ref
+  `main`), or from the GitLab UI (Build → Pipelines → New pipeline). The `publish-testpypi` job
+  uploads the pipeline's sdist and wheel; `--check-url` makes a re-run idempotent. For a proof
+  upload, add `DEV_VERSION=0.3.0.devN`: the `build` job builds that version without committing it.
+  Each `N` can be used only once.
+- **PyPI: manual**, from a local checkout with `environment/publish/publish-to-pypi`, using
+  credentials in `~/.pypirc` (see `.pypirc-template`), until the author decides otherwise.
+  `environment/publish/publish-to-testpypi` remains as a manual fallback.
+- Details: `environment/publish/pypi-upload-details.md`.
