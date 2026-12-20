@@ -152,12 +152,12 @@ To resume:
 - [x] 7. CHANGELOG and CLAUDE.md conventions
 
 ### C. Verification (§8)
-- [ ] 1. pytest + doctests pass on 3.12
-- [ ] 2. `tests/` unchanged
-- [ ] 3. ruff check + format clean with `D`
-- [ ] 4. behaviour check: identical outputs on `main` and the branch
-- [ ] 5. `py.typed` in the wheel and the sdist
-- [ ] 6. mypy advisory run
+- [x] 1. pytest + doctests pass on 3.12
+- [x] 2. `tests/` unchanged
+- [x] 3. ruff check + format clean with `D`
+- [x] 4. behaviour check: identical outputs on `main` and the branch
+- [x] 5. `py.typed` in the wheel and the sdist
+- [x] 6. mypy advisory run
 
 ### D. GitLab
 - [ ] Branch pipeline green
@@ -180,6 +180,7 @@ To resume:
 - **§6.1 ruff `D`.** Enabling `D` flagged only D202 (blank line after a function docstring) in `toolkit.py`; `ruff check --fix` removed those blank lines. `tests/**` ignores `D`, as planned.
 - **§6.2 pytest.** The planned configuration works as written under `--import-mode=importlib`: 11 doctest items from `toolkit.py`, 1 from `README.md`, no duplicate-module error, so the `--pyargs` fallback is not taken. `.gitlab-ci.yml` is unchanged.
 - **§7 README doctest.** A doctest reads the closing Markdown fence as expected output, so each `python` block in the README ends with a blank line before its closing fence. The usage sample is drawn as `loc + Z @ cholesky(scatter).T` rather than with `rng.multivariate_normal`, whose SVD path is more exposed to LAPACK differences.
+- **Verification (§8, Python 3.12.3, `uv sync --locked`).** (1) `uv run pytest`: 27 passed: 15 unit tests, 11 doctests (one per public function) and the README. (2) `git diff main -- tests/` is empty. (3) `ruff check .` and `ruff format --check .` are clean with `D`. (4) The behaviour check calls all 11 public functions, 18 calls in all, with seeded inputs on `main` and the branch; the outputs are identical (`np.array_equal`, same dtypes, exact scalar equality). (5) `uv build`: `elliptical_distribution_toolkit/py.typed` is in the wheel and the sdist, and the wheel METADATA carries `Typing :: Typed`. (6) mypy: `uvx mypy --python-executable venv/bin/python src/` reports only the 4 `import-untyped` errors for scipy, which ships no stubs. With `--ignore-missing-imports` it reports `Success: no issues found`, so `toolkit.py` has no type errors of its own. A `scipy-stubs` run is left to the CI mypy follow-up (§10.4).
 
 ## 10. Out of scope (follow-up issues)
 
