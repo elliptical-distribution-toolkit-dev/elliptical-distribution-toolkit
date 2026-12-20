@@ -194,7 +194,7 @@ workflow:
 | Stage | Job | What |
 |---|---|---|
 | lint | `lint` | `uv lock --check`; `ruff check`; `ruff format --check` |
-| test | `pytest` × {3.12, 3.13, 3.14} | `parallel: matrix` over `ghcr.io/astral-sh/uv:<pinned>-python3.X-bookworm-slim`; `uv sync --locked`; pytest with JUnit and Cobertura coverage reports; coverage regex kept for the badge |
+| test | `pytest` × {3.12, 3.13, 3.14} | `parallel: matrix` over `ghcr.io/astral-sh/uv:<pinned>-python3.X-trixie-slim` (the uv project no longer publishes bookworm tags for current releases); `uv sync --locked`; pytest with JUnit and Cobertura coverage reports; coverage regex kept for the badge |
 | build | `build` | `uv build` builds the sdist and wheel; the wheel is installed into a clean env and imported as a smoke test; both are saved as artifacts |
 | security | `secret_detection` | GitLab template, as today |
 
@@ -331,7 +331,7 @@ To resume:
 - [x] 7. ruff format
 - [x] 8. ruff check autofixes
 - [x] 9. Dockerfile; rewrite dockerignore
-- [ ] 10. CI on uv images
+- [x] 10. CI on uv images
 - [ ] 11. publish scripts
 - [ ] 12. conda-forge recipe
 - [ ] 13. README and CHANGELOG
