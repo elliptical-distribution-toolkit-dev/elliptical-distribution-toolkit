@@ -171,14 +171,14 @@ To resume:
 
 ### E. After the merge (§7)
 - [x] 4. `main` pipeline without `PUBLISH` has no publish job
-- [ ] 5. `PUBLISH=testpypi`, `DEV_VERSION=0.3.0.dev1` pipeline green
-- [ ] 6. TestPyPI JSON shows 0.3.0.dev1 with a wheel and an sdist
-- [ ] 7. Clean-venv install from TestPyPI works
-- [ ] 8. Re-run is idempotent
-- [ ] 9. `pyproject.toml` version unchanged on `main`
+- [x] 5. `PUBLISH=testpypi`, `DEV_VERSION=0.3.0.dev1` pipeline green
+- [x] 6. TestPyPI JSON shows 0.3.0.dev1 with a wheel and an sdist
+- [x] 7. Clean-venv install from TestPyPI works
+- [x] 8. Re-run is idempotent
+- [x] 9. `pyproject.toml` version unchanged on `main`
 
 ### F. Hand-off
-- [ ] Report for #5 (commits, pipeline URLs, deviations), then continue in the same session with `docs/development/release-0.3.0-plan.md` (issue #6), which reaches `main` with this MR
+- [x] Report for #5 (commits, pipeline URLs, deviations), then continue in the same session with `docs/development/release-0.3.0-plan.md` (issue #6), which reaches `main` with this MR
 
 ### Notes
 <!-- deviations, decisions, pipeline URLs, commit SHAs, DEV_VERSION numbers used -->
@@ -196,3 +196,11 @@ To resume:
 - **MR !3 merged:** squash commit `a2f0122e` (`issue #5: publish to TestPyPI from CI through trusted publishing`), merge commit `9fab8b4d` on `main` (the project adds a merge commit after the squash). Source branch deleted; #5 closed by the MR.
 - **§7.4, `main` without `PUBLISH`:** `save_pipeline` on `main`, source `api`: https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/pipelines/3225076846 — success; jobs lint, pytest 3.12–3.14, pytest-3.15, build, secret_detection; no `publish-testpypi`. This also proves `api` pipelines are admitted.
 - **Deviation: pipeline variables are not allowed in this project.** `save_pipeline` on `main` with `PUBLISH=testpypi`, `DEV_VERSION=0.3.0.dev1` was refused: "Insufficient permissions to set pipeline variables" (the project's minimum role for pipeline variables). Rather than loosen that project security setting, `.gitlab-ci.yml` gains `spec:inputs` `publish` and `dev_version`, which set the global `PUBLISH` and `DEV_VERSION` variables; the job rules and the build override are unchanged. Inputs are validated (`publish` must be empty or `testpypi`; `dev_version` empty or `X.Y.Z.devN`). This goes through `feature/issue-5.02` and its own MR (`Related to #5`, #5 is already closed). A run is now `save_pipeline` on `main` with `inputs: {publish: testpypi, dev_version: 0.3.0.devN}`, or the same inputs in the GitLab UI's New pipeline form.
+- **MR !4** (`feature/issue-5.02`), pipeline https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/pipelines/3225088134 — success; squash commit `bb025096`, merge commit `008fdfda` on `main`; branch deleted.
+- **§7.5, proof upload, `DEV_VERSION` 0.3.0.dev1** (inputs `publish: testpypi`, `dev_version: 0.3.0.dev1`): https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/pipelines/3225091821 — success at `008fdfda`. The `build` log prints `0.3.0.dev1 [-1.  0.  1.]`. `publish-testpypi` (job 19160847259) uploaded both files with no token configured, so authentication was uv-native trusted publishing; at default verbosity uv doesn't print the authentication method. The `testpypi` environment shows deployment 1757572310 (success).
+- **§7.6:** https://test.pypi.org/pypi/elliptical-distribution-toolkit/0.3.0.dev1/json returns 200 with `elliptical_distribution_toolkit-0.3.0.dev1-py3-none-any.whl` (sha256 `3617e885…`) and `elliptical_distribution_toolkit-0.3.0.dev1.tar.gz` (sha256 `745a8454…`).
+- **§7.7:** clean-venv install from TestPyPI in the session printed `0.3.0.dev1 [-1.  0.  1.]`.
+- **§7.8, re-run:** https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/pipelines/3225096648 — success. uv logged `File …tar.gz already exists, skipping`; the wheel re-upload was accepted without a new file (TestPyPI still lists the two files with their 16:44 upload times). The rebuilt files had the same sizes, and `--check-url` matched the sdist's hash, so the build is reproducible across pipelines.
+- **§7.9:** `pyproject.toml` on `main` still says 0.2.0.
+- **DEV_VERSION numbers used:** `0.3.0.dev1` only.
+- **Hand-off:** at the author's request, the report for #5 is combined with #6's in one final report; the session continues with `docs/development/release-0.3.0-plan.md`. #6 uses inputs (`publish`, `dev_version`) in place of the pipeline variables its plan names.
