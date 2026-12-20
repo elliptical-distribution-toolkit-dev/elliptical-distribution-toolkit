@@ -72,9 +72,7 @@ class TestEllipticalTools(unittest.TestCase):
         # regression test
         precision = 4
         with self.subTest(msg="test tabulated points (as regression)"):
-
             for df, factor_theo in select_tabulated_loss_factors_theo:
-
                 factor_test = ell_tools.t_distribution_samplecount_loss_factor(
                     df
                 )
@@ -106,9 +104,7 @@ class TestEllipticalTools(unittest.TestCase):
 
         # test
         with self.subTest(msg="spot-check interpolation"):
-
             for df_low, df_high in pairwise_df_values:
-
                 loss_df_low = ell_tools.t_distribution_samplecount_loss_factor(
                     df_low
                 )
@@ -139,9 +135,7 @@ class TestEllipticalTools(unittest.TestCase):
 
         # iterate over Gaussian case (df = inf)
         with self.subTest(msg="Gaussian case"):
-
             for i, (var_dev, var_qtl) in enumerate(var_bound_pairs):
-
                 n_samples_test = ell_tools.minimum_sample_count_for_statistical_variance_bounds(
                     var_dev, var_qtl
                 )
@@ -151,9 +145,7 @@ class TestEllipticalTools(unittest.TestCase):
         df = 4
         loss_factor = ell_tools.t_distribution_samplecount_loss_factor(df)
         with self.subTest(msg="St-t case"):
-
             for i, (var_dev, var_qtl) in enumerate(var_bound_pairs):
-
                 n_samples_theo = np.round(
                     loss_factor * n_samples_theos[i]
                 ).astype(int)
@@ -178,14 +170,12 @@ class TestEllipticalTools(unittest.TestCase):
         n_init = 1200
 
         for i, dim_theo in enumerate(dims):
-
             data = np.arange(n_init).reshape(
                 (n_init / dim_theo).astype(int), dim_theo
             )
             dim_test = ell_tools.infer_data_dimension(data)
 
             with self.subTest(msg="dimension: {0}".format(dim_theo)):
-
                 self.assertEqual(dim_test, dim_theo)
 
     # noinspection PyPep8Naming
@@ -198,7 +188,6 @@ class TestEllipticalTools(unittest.TestCase):
 
         # iter on dimension
         for dim in dims:
-
             # build positive-def cov matrix
             A = np.random.rand(dim, dim)
             cov_mtx_orig = 0.5 * (A + A.T) + dim * np.eye(dim)
@@ -213,7 +202,6 @@ class TestEllipticalTools(unittest.TestCase):
 
             # test
             with self.subTest(msg="dim = {0}".format(dim)):
-
                 # test trace
                 self.assertEqual(np.round(np.trace(corr_mtx)).astype(int), dim)
 
@@ -480,7 +468,6 @@ class TestEllipticalTools(unittest.TestCase):
 
         # sweep df
         for i, df_fix in enumerate(df_v):
-
             # fetch mv_rvs
             mv_rvs = scipy.stats.multivariate_t.rvs(
                 loc=loc_vec,
@@ -546,7 +533,6 @@ class TestEllipticalTools(unittest.TestCase):
 
         # sweep df
         for i, df_fix in enumerate(df_v):
-
             # fetch mv_rvs
             mv_rvs = scipy.stats.multivariate_t.rvs(
                 loc=loc_vec, shape=scatter_mtx, df=df_fix, size=n_samples
@@ -571,7 +557,6 @@ class TestEllipticalTools(unittest.TestCase):
                     self.assertAlmostEqual(loc_value, loc_hat[j], places=2)
 
             with self.subTest(msg="df: {0} -- scatter".format(df_fix)):
-
                 scatter_hat_flat = scatter_hat.flatten()
                 scatter_mtx_flat = scatter_mtx.flatten()
 
@@ -620,7 +605,6 @@ class TestEllipticalTools(unittest.TestCase):
 
         # sweep df
         for i, df_fix in enumerate(df_v):
-
             # fetch mv_rvs
             mv_rvs = scipy.stats.multivariate_t.rvs(
                 loc=loc_vec, shape=scatter_mtx, df=df_fix, size=n_samples
@@ -645,7 +629,6 @@ class TestEllipticalTools(unittest.TestCase):
                     self.assertAlmostEqual(loc_value, loc_hat[j], places=2)
 
             with self.subTest(msg="df: {0} -- scatter".format(df_fix)):
-
                 scatter_hat_flat = scatter_hat.flatten()
                 scatter_mtx_flat = scatter_mtx.flatten()
 

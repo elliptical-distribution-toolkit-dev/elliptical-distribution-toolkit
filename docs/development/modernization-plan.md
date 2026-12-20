@@ -328,7 +328,7 @@ To resume:
 - [x] 4. pyproject to PEP 621 + hatchling; single-source version
 - [x] 5. uv.lock, .python-version, make-venv, .envrc, gitignore
 - [x] 6. ruff config; remove black config
-- [ ] 7. ruff format
+- [x] 7. ruff format
 - [ ] 8. ruff check autofixes
 - [ ] 9. Dockerfile; rewrite dockerignore
 - [ ] 10. CI on uv images
