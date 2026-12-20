@@ -149,7 +149,7 @@ To resume:
 - [x] 4. module docstrings; ruff D rules
 - [x] 5. doctests via pytest; README usage example
 - [x] 6. `py.typed` and classifier
-- [ ] 7. CHANGELOG and CLAUDE.md conventions
+- [x] 7. CHANGELOG and CLAUDE.md conventions
 
 ### C. Verification (§8)
 - [ ] 1. pytest + doctests pass on 3.12

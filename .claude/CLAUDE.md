@@ -39,6 +39,8 @@ Tests live in `tests/test_toolkit.py` and import the installed package.
   Versions come from `uv lock`; a constraint is added only when the code needs it, with a
   comment saying why.
 - Lint and format: ruff, line length 80.
+- Docstrings: numpy style, enforced by ruff `D` (numpy convention). Every public function has a
+  runnable, deterministic Examples section; the examples and `README.md` run as doctests under pytest.
 - Executable scripts have no file extension (`scripts/make-venv`). The shebang identifies the
   language.
 - The dev venv lives outside the repo at `~/venvs/venv-elltk`, symlinked in as `venv`. All
