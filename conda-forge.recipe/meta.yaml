@@ -1,26 +1,29 @@
-{% set name = "elliptical_distribution_toolkit" %}
+{% set name = "elliptical-distribution-toolkit" %}
 {% set version = "0.2.0" %}
+{% set python_min = python_min | default("3.12") %}
 
 package:
-  name: "{{ name|lower }}"
-  version: "{{ version }}"
+  name: {{ name|lower }}
+  version: {{ version }}
 
 source:
-  url: "https://pypi.io/packages/source/{{ name[0] }}/{{ name }}/{{ name }}-{{ version }}.tar.gz"
-  # sha256: "TODO: update after PyPi upload"
+  url: https://pypi.org/packages/source/{{ name[0] }}/{{ name }}/elliptical_distribution_toolkit-{{ version }}.tar.gz
+  # sha256: fill in at release time, from the PyPI sdist
 
 build:
   number: 0
   noarch: python
-  script: "{{ PYTHON }} -m pip install . --no-deps --ignore-installed -vv "
+  script: {{ PYTHON }} -m pip install . --no-deps --no-build-isolation -vv
 
 requirements:
   host:
+    - python {{ python_min }}
+    - hatchling
     - pip
-    - python >=3.7
   run:
-    - numpy >=1.23
-    - python >=3.7
+    - python >={{ python_min }}
+    - numpy
+    - scipy
 
 test:
   imports:
@@ -28,15 +31,16 @@ test:
   commands:
     - pip check
   requires:
+    - python {{ python_min }}
     - pip
 
 about:
-  home: "https://gitlab.com/elliptical_distribution_toolkit-dev/elliptical_distribution_toolkit"
-  license: Apache-2.0
-  license_family: "APACHE"
+  home: https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit
+  summary: Tools related to multivariate elliptical distributions.
+  license: MIT
+  license_family: MIT
   license_file: LICENSE
-  summary: Reference library for advanced eigenanalysis.
-  dev_url: https://gitlab.com/elliptical_distribution_toolkit-dev/elliptical_distribution_toolkit
+  dev_url: https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit
 
 extra:
   recipe-maintainers:

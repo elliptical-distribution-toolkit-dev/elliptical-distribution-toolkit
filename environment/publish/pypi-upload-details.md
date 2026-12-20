@@ -1,36 +1,25 @@
 # PyPI Upload Instructions
 
-This document provides instructions for uploading the elliptical-distribution-toolkit package to TestPyPI and PyPI.
+This document describes how to upload the elliptical-distribution-toolkit package to TestPyPI and PyPI. Publishing is manual, from a local checkout.
 
 ## Prerequisites
 
-1. Ensure you have a TestPyPI account: https://test.pypi.org/account/register/
-2. Ensure you have a PyPI account: https://pypi.org/account/register/
-3. Configure your PyPI credentials in `~/.pypirc` or be prepared to enter them when prompted:
-
-```
-[testpypi]
-username = __token__
-password = your-test-pypi-token
-
-[pypi]
-username = __token__
-password = your-pypi-token
-```
+1. A TestPyPI account: https://test.pypi.org/account/register/
+2. A PyPI account: https://pypi.org/account/register/
+3. [uv](https://docs.astral.sh/uv/) installed. The scripts run twine through `uvx`, so twine is not a project dependency.
+4. API tokens in `~/.pypirc`. Copy `.pypirc-template` from the repo root to `~/.pypirc`, fill in the tokens and run `chmod 600 ~/.pypirc`. The scripts use the repository names `testpypi_elltk` and `pypi_elltk` defined there.
 
 ## Upload Process
 
-### 1. Upload to TestPyPI First
+Each script reads the version with `uv version --short`, builds the sdist and wheel with `uv build`, and uploads the files for that version from `dist/` with `uvx twine upload`.
 
-It's recommended to upload to TestPyPI first to verify everything works correctly:
+### 1. Upload to TestPyPI first
 
 ```bash
-./upload-to-testpypi
+environment/publish/publish-to-testpypi
 ```
 
-After uploading, verify the package is available at: https://test.pypi.org/project/elliptical-distribution-toolkit/
-
-You can test installation from TestPyPI with:
+Verify the package at https://test.pypi.org/project/elliptical-distribution-toolkit/ and test installation from TestPyPI:
 
 ```bash
 pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ elliptical-distribution-toolkit
@@ -38,15 +27,13 @@ pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://
 
 ### 2. Upload to PyPI
 
-Once you've verified the package works correctly on TestPyPI, upload to the main PyPI repository:
+Once the TestPyPI upload checks out:
 
 ```bash
-./upload-to-pypi
+environment/publish/publish-to-pypi
 ```
 
-After uploading, verify the package is available at: https://pypi.org/project/elliptical-distribution-toolkit/
-
-You can install from PyPI with:
+Verify the package at https://pypi.org/project/elliptical-distribution-toolkit/ and install it with:
 
 ```bash
 pip install elliptical-distribution-toolkit
@@ -54,12 +41,6 @@ pip install elliptical-distribution-toolkit
 
 ## Troubleshooting
 
-- If you get an error about the package version already existing, you'll need to update the version number in:
-  - `pyproject.toml`
-  - `setup.py`
-  - `src/elltk/__init__.py`
-  - `conda-forge.recipe/meta.yaml`
-
-- If you encounter authentication issues, check your PyPI token and ensure it has the correct permissions.
-
-- For other issues, refer to the twine documentation: https://twine.readthedocs.io/
+- **Version already exists.** PyPI never accepts the same version twice. The version has a single source, `pyproject.toml`; bump it with `uv version --bump patch|minor|major`. The package reads its `__version__` from installed metadata, so nothing else needs editing. Also update `version` in `conda-forge.recipe/meta.yaml` if the recipe is in use.
+- **Authentication errors.** Check the token in `~/.pypirc` and that it is scoped to this project.
+- **Other issues.** See the twine documentation: https://twine.readthedocs.io/

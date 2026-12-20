@@ -1,55 +1,50 @@
-# Python bytecode and cache
+# Keep the build context small. Do NOT exclude pyproject.toml, uv.lock,
+# README.md or LICENSE: the build needs them.
+
+# version control
+.git/
+.gitignore
+.gitattributes
+.gitlab-ci.yml
+
+# python caches
 *.pyc
 __pycache__/
 **/__pycache__/
 .cache/
 **/.cache/
+.pytest_cache/
+.ruff_cache/
 
-# Virtual environments
-.venv/
-venv/
-
-# Package build and distribution
+# build outputs
+build/
 dist/
 *.egg-info/
-**/.egg-info/
-build/
+**/*.egg-info/
 
-# Testing and coverage
+# testing and coverage
 .coverage
+coverage.xml
+junit.xml
 htmlcov/
-**/htmlcov/
 
-# Version control
-.git/
-.gitignore
-.gitattributes
+# venvs and uv
+venv
+venv/
+.venv/
+.uv-cache/
+.envrc
 
-# IDE
+# IDE and OS
 .idea/
 **/.idea/
 **/.agent-reports/
-
-# OS files
 .DS_Store
 **/.DS_Store
 
-# Documentation and images
-README.md
-CHANGELOG.md
-LICENSE
+# not needed in the image
 images/
-
-# Development tools and configs
-.gitlab-ci.yml
-pyproject.toml
-.pypirc
-
-# Conda
 conda-forge.recipe/
-
-# Environment configs
 environment/
-
-# Build system files
-MANIFEST.in
+.pypirc
+.pypirc-template

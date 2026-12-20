@@ -5,12 +5,10 @@
 
 [![pipeline status](https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/badges/main/pipeline.svg)](https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/pipelines)
 [![coverage report](https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/badges/main/coverage.svg)](https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/commits/main)
-[![license](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/blob/main/LICENSE)
-[![Code style](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
-[![python versions](https://img.shields.io/badge/py-%3E%3D3.7-blue)](https://pypi.python.org/pypi/elliptical-distribution-toolkit)
-[![numpy versions](https://img.shields.io/badge/numpy-%3E%3D1.23-blue)](https://www.numpy.org/)
+[![license](https://img.shields.io/badge/License-MIT-blue.svg)](https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/blob/main/LICENSE)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![python versions](https://img.shields.io/badge/py-%3E%3D3.12-blue)](https://pypi.python.org/pypi/elliptical-distribution-toolkit)
 [![pypi version](https://img.shields.io/pypi/v/elliptical-distribution-toolkit.svg)](https://pypi.python.org/pypi/elliptical-distribution-toolkit)
-[![Conda Version](https://img.shields.io/conda/vn/conda-forge/elliptical-distribution-toolkit.svg)](https://anaconda.org/conda-forge/elliptical-distribution-toolkit)
 
 
 ## Overview
@@ -22,16 +20,16 @@ Among the provided functions, `mahal_explicit` and `mahal_estimate` resolve long
 
 ## Package Installation
 
-The two package hosts for `elliptical-distribution-toolkit` are [PyPi]() and [Conda-Forge](). The packages are identical and the only difference is the means of delivery. From PyPi, use `pip`,
+`elliptical-distribution-toolkit` is published on [PyPI](https://pypi.org/project/elliptical-distribution-toolkit/). Install it with `pip`,
 
 ```bash
 $ pip install elliptical-distribution-toolkit
 ```
 
-and from Conda-Forge use `conda`:
+or add it to a uv project:
 
 ```bash
-$ conda install -c conda-forge elliptical-distribution-toolkit
+$ uv add elliptical-distribution-toolkit
 ```
 
 Once installed, the package is importable to Python:
@@ -42,7 +40,7 @@ Once installed, the package is importable to Python:
 
 ## Package Dependency
 
-The only dependencies `elliptical-distribution-toolkit` has at this time is on [python >= 3.7](https://www.python.org/) and [numpy >= 1.23](https://www.numpy.org/). 
+`elliptical-distribution-toolkit` requires [Python >= 3.12](https://www.python.org/) and depends on [NumPy](https://numpy.org/) and [SciPy](https://scipy.org/).
 
 
 ## Buell Lane Press

@@ -6,8 +6,10 @@
 -------------------------------------------------------------------------------
 """
 
-# AUTO-GENERATED version
-__version__ = "0.2.0"
+from importlib.metadata import version as _version
+
+# single version source: pyproject.toml, read from installed package metadata
+__version__ = _version("elliptical-distribution-toolkit")
 
 # Import the toolkit functions
 from .toolkit import (

@@ -1,0 +1,60 @@
+# elliptical-distribution-toolkit
+
+Tools for multivariate elliptical distributions (Gaussian and Student-t), published as
+`elliptical-distribution-toolkit` on PyPI. The import name is `elliptical_distribution_toolkit`.
+
+## Active work
+
+Issue #3 relicenses the package to MIT and modernizes packaging, the dev environment, lint and
+CI. The plan and its progress checklist are in `docs/development/modernization-plan.md` on
+branch `feature/issue-3.01`. Resume from the first unticked item in §15 of the plan.
+
+## Package Structure
+
+Single-module package under `src/elliptical_distribution_toolkit/`:
+
+- `toolkit.py` — all public functions:
+  - `covariance_to_correlation`
+  - `infer_data_dimension`
+  - `mahal_estimated`, `mahal_explicit`
+  - `minimum_sample_count_for_statistical_variance_bounds`
+  - `mv_studentt_elliptical_fit`
+  - `point_weights_tdist_parametric`
+  - `studentt_to_gaussian_conversion`
+  - `t_distribution_samplecount_loss_factor`
+  - `uv_studentt_centered_fit`
+  - `z_score`
+
+Tests live in `tests/test_toolkit.py` and import the installed package.
+
+## Conventions
+
+- **No conda** anywhere in the dev, test or CI path. Dependencies come from uv and `uv.lock`.
+- Python >= 3.12. Runtime dependencies: numpy, scipy.
+- `pyproject.toml` lists dependencies by name only, one per line with a comment to the right.
+  Versions come from `uv lock`; a constraint is added only when the code needs it, with a
+  comment saying why.
+- Lint and format: ruff, line length 80.
+- Executable scripts have no file extension (`scripts/make-venv`). The shebang identifies the
+  language.
+- The dev venv lives outside the repo at `~/venvs/venv-elltk`, symlinked in as `venv`. All
+  checkouts share that one venv.
+- Stay conda-forge compatible: pure Python (`noarch`), runtime dependencies available on
+  conda-forge, uv dev-only.
+- License: MIT (from 0.3.0; earlier releases are Apache-2.0).
+
+## Git
+
+- Default branch: `main` (protected).
+- Work happens on branches named `feature/issue-NNN.MM`: `NNN` is the issue number and `MM` is a
+  two-digit sequence for successive branches on the same issue (`01`, `02`, …).
+- Changes reach `main` only through an MR. Claude may merge an MR once its pipeline is green,
+  using a merge commit (not squash) so individual commits stay in the history.
+- Every commit message begins with the issue number: `issue #NNN: description`.
+  `environment/git-env/commit-msg-hook` enforces this locally.
+
+## Publishing
+
+Manual, from a local checkout: `environment/publish/publish-to-testpypi`, then
+`environment/publish/publish-to-pypi`, using credentials in `~/.pypirc` (see `.pypirc-template`
+and `environment/publish/pypi-upload-details.md`).

@@ -1,8 +1,8 @@
 # elliptical-distribution-toolkit project configuration
 
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
 #------------------------------------------------------------------------------
 # project details
@@ -10,66 +10,68 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "elliptical-distribution-toolkit"
 version = "0.2.0"
-description = "Tools related to multivariate elliptical distributions"
+description = "Tools related to multivariate elliptical distributions."
 readme = "README.md"
-license = {file = "LICENSE"}
-requires-python = ">= 3.10"
-authors = [{email = "jaydamask@buell-lane-press.co"}]
-
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Jay Damask", email = "jaydamask@buell-lane-press.co" }]
+requires-python = ">=3.12"
+keywords = ["multivariate statistics", "elliptical distributions", "mahalanobis"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering",
+]
 dependencies = [
-    "numpy",
-    "scipy",
+    "numpy",                    # array math throughout
+    "scipy",                    # stats distributions, special functions, optimizers
 ]
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[project.urls]
+Homepage = "https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit"
+Changelog = "https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/blob/main/CHANGELOG.md"
+Issues = "https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/issues"
 
-[project.optional-dependencies]
-dev = ["setuptools", "bump-my-version"]
-testing = ["unittest2"]
+[dependency-groups]
+dev = [
+    "pytest",                   # test runner; collects the unittest.TestCase classes as-is
+    "pytest-cov",               # coverage reports for CI and MR widgets
+    "ruff",                     # lint + format
+]
 
 #------------------------------------------------------------------------------
+# build
 
-[tool.bumpversion]
-current_version = "0.2.0"
-commit = false
-tag = false
-message = "Version updated from {current_version} to {new_version}"
+[tool.hatch.build.targets.wheel]
+packages = ["src/elliptical_distribution_toolkit"]
 
-[[tool.bumpversion.files]]
-filename = "setup.py"
+#------------------------------------------------------------------------------
+# tools
 
-[[tool.bumpversion.files]]
-filename = "src/elliptical_distribution_toolkit/__init__.py"
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"
 
-[[tool.bumpversion.files]]
-filename = "conda-forge.recipe/meta.yaml"
+[tool.ruff]
+line-length = 80                 # matches the former [tool.black] line-length
+target-version = "py312"
 
-[tool.black]
-line-length = 80
-target-version = ['py38', 'py39', 'py310', 'py311', 'py312', 'py313']
-include = '\.pyi?$'
-exclude = '''
-/(
-    \.DS_Store
-  | \.coverage
-  | \.dockerignore
-  | \.experimental
-  | \.git
-  | \.gitattributes
-  | \.gitignore
-  | \.gitlab-ci.yml
-  | \.idea
-  | LICENSE
-  | MANIFEST.in
-  | README.md
-  | conda-forge.recipe
-  | data
-  | dist
-  | doc
-  | images
-)/
-'''
+[tool.ruff.lint]
+select = [
+    "E", "W",                    # pycodestyle
+    "F",                         # pyflakes
+    "I",                         # import sorting
+    "B",                         # bugbear
+    "UP",                        # pyupgrade to the 3.12 floor (e.g. Union[X, Y] -> X | Y)
+    "NPY",                       # numpy deprecations
+]
 
-
-
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]         # re-exports of the public API
+"tests/*" = ["NPY002"]           # legacy seeded RNG keeps the regression values fixed

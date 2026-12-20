@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+#
+# Build, rebuild or upgrade the dev venv for elliptical-distribution-toolkit.
+#
+# The venv lives outside the repo at ~/venvs/venv-elltk and is symlinked in
+# as `venv`. All checkouts share that one venv.
+#
+# Usage:
+#   scripts/make-venv              # sync the venv to uv.lock
+#   scripts/make-venv --recreate   # delete the venv first, then sync
+#   scripts/make-venv --upgrade    # move every pin in uv.lock to the latest
+#                                  # release, then sync
+#
+set -euo pipefail
+
+usage() {
+    sed -n '3,13p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+recreate=0
+upgrade=0
+for arg in "$@"; do
+    case "$arg" in
+        --recreate) recreate=1 ;;
+        --upgrade)  upgrade=1 ;;
+        -h|--help)  usage; exit 0 ;;
+        *) echo "unknown option: $arg" >&2; usage >&2; exit 2 ;;
+    esac
+done
+
+if ! command -v uv >/dev/null 2>&1; then
+    echo "uv is not installed. Install it with:" >&2
+    echo "  curl -LsSf https://astral.sh/uv/install.sh | sh" >&2
+    exit 1
+fi
+
+repo_root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$repo_root"
+
+export UV_PROJECT_ENVIRONMENT="$HOME/venvs/venv-elltk"
+export UV_PYTHON_PREFERENCE=only-managed
+
+if [ "$recreate" -eq 1 ] && [ -d "$UV_PROJECT_ENVIRONMENT" ]; then
+    echo "removing $UV_PROJECT_ENVIRONMENT"
+    rm -rf "$UV_PROJECT_ENVIRONMENT"
+fi
+
+mkdir -p "$(dirname "$UV_PROJECT_ENVIRONMENT")"
+
+if [ "$upgrade" -eq 1 ]; then
+    uv lock --upgrade
+    uv sync
+else
+    uv sync --locked
+fi
+
+ln -sfn "$UV_PROJECT_ENVIRONMENT" venv
+echo "venv -> $(readlink venv)"
