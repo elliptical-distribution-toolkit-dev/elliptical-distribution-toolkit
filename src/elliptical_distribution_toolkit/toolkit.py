@@ -10,9 +10,10 @@ import numpy as np
 import scipy.optimize
 import scipy.special
 import scipy.stats
+from numpy.typing import NDArray
 
 
-def infer_data_dimension(data: np.ndarray) -> int:
+def infer_data_dimension(data: NDArray[np.float64]) -> int:
     """Infers the dimension of the data.
 
     For a J x N panel of data, J ~ # records and N ~ # dimensions. Numpy
@@ -36,7 +37,9 @@ def infer_data_dimension(data: np.ndarray) -> int:
 
 
 # noinspection PyPep8Naming
-def covariance_to_correlation(covariance_mtx: np.ndarray) -> tuple:
+def covariance_to_correlation(
+    covariance_mtx: NDArray[np.float64],
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """Transforms a covariance matrix into a correlation matrix.
 
     Parameters
@@ -132,7 +135,7 @@ def t_distribution_samplecount_loss_factor(df_target: float) -> float:
 def minimum_sample_count_for_statistical_variance_bounds(
     variance_deviation_bound: float,
     variance_quantile_bound: float,
-    df=None,
+    df: float | None = None,
 ) -> int:
     """Returns min sample count to bound variance-of-variance statistics.
 
@@ -181,7 +184,11 @@ def minimum_sample_count_for_statistical_variance_bounds(
     return sample_count
 
 
-def z_score(data: np.ndarray, loc: float, disp: float) -> np.ndarray:
+def z_score(
+    data: NDArray[np.float64],
+    loc: float | NDArray[np.float64],
+    disp: float | NDArray[np.float64],
+) -> NDArray[np.float64]:
     """Computes the z-score of `data` wrt (loc, disp).
 
     Parameters
@@ -205,11 +212,11 @@ def z_score(data: np.ndarray, loc: float, disp: float) -> np.ndarray:
 
 # noinspection SpellCheckingInspection,PyPep8Naming
 def point_weights_tdist_parametric(
-    data: np.ndarray,
+    data: NDArray[np.float64],
     df: float,
-    loc: float | np.ndarray,
-    scatter: float | np.ndarray,
-) -> np.ndarray:
+    loc: float | NDArray[np.float64],
+    scatter: float | NDArray[np.float64],
+) -> NDArray[np.float64]:
     """Computes the weights of `data` under the t-distribution.
 
     Parameters
@@ -250,10 +257,10 @@ def point_weights_tdist_parametric(
 
 # noinspection PyPep8Naming
 def mahal_explicit(
-    data: np.ndarray,
-    loc: float | np.ndarray,
-    scatter: float | np.ndarray,
-) -> np.ndarray:
+    data: NDArray[np.float64],
+    loc: float | NDArray[np.float64],
+    scatter: float | NDArray[np.float64],
+) -> NDArray[np.float64]:
     r"""Computes Ma2 of data given elliptical parameters.
 
     This function is called precise because `loc` and `scatter` are not
@@ -310,7 +317,10 @@ def mahal_explicit(
 
 
 # noinspection PyPep8Naming
-def mahal_estimated(data: np.ndarray, weights: np.ndarray) -> np.ndarray:
+def mahal_estimated(
+    data: NDArray[np.float64],
+    weights: NDArray[np.float64],
+) -> NDArray[np.float64]:
     """Computes an estimate of Ma2 given data and weights.
 
     Location and scatter parameters are estimated from `data` using the
@@ -356,7 +366,10 @@ def mahal_estimated(data: np.ndarray, weights: np.ndarray) -> np.ndarray:
 
 
 # noinspection SpellCheckingInspection,PyPep8Naming
-def uv_studentt_centered_fit(data: np.ndarray, nu_max: float = 265) -> tuple:
+def uv_studentt_centered_fit(
+    data: NDArray[np.float64],
+    nu_max: float = 265,
+) -> tuple[float, float]:
     """Fits St(nu, 0, disp) to data, caps nu to `nu_max`.
 
     The cumulative Student-t distribution is indistinguishable from a Gaussian
@@ -370,8 +383,10 @@ def uv_studentt_centered_fit(data: np.ndarray, nu_max: float = 265) -> tuple:
 
 # noinspection SpellCheckingInspection,PyPep8Naming
 def mv_studentt_elliptical_fit(
-    data: np.ndarray, df: float, tol: float = 1e-6
-) -> tuple:
+    data: NDArray[np.float64],
+    df: float,
+    tol: float = 1e-6,
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64], int]:
     """Robust estimation of location and scatter given data and df value.
 
     Solves (4.81-4.82) of A Meucci pg 191 1st Ed. These are the implicit MLE
@@ -441,8 +456,10 @@ def mv_studentt_elliptical_fit(
 
 # noinspection SpellCheckingInspection
 def studentt_to_gaussian_conversion(
-    stt_data: np.ndarray, nu: float, disp: float
-) -> np.ndarray:
+    stt_data: NDArray[np.float64],
+    nu: float,
+    disp: float,
+) -> NDArray[np.float64]:
     """Converts St(nu, 0, disp^2) `data` to N(0, 1).
 
     The conversion goes as erf^-1( cdf_(nu, disp)( data ) ).

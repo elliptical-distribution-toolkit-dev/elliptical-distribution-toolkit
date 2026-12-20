@@ -144,7 +144,7 @@ To resume:
 - [x] 1. Plan and `.claude/CLAUDE.md` on the branch
 
 ### B. Commits (§8)
-- [ ] 2. precise type annotations
+- [x] 2. precise type annotations
 - [ ] 3. complete numpy-style docstrings with examples
 - [ ] 4. module docstrings; ruff D rules
 - [ ] 5. doctests via pytest; README usage example
@@ -170,6 +170,9 @@ To resume:
 
 ### Notes
 <!-- deviations, decisions, pipeline URLs, commit SHAs -->
+- **Commit path (deviation, §2.4).** The GitLab connector is installed for the org but was not loaded in this session (`ListConnectors`: `enabledInChat: false`; ToolSearch finds no GitLab tools), and the container has no GitLab write credentials. Each §8 commit is therefore made as a local git commit on `feature/issue-4.01`, one per checklist item, ready to replay through `add_commit` or push. The `git fetch origin && git reset --hard origin/feature/issue-4.01` step is skipped: it would discard the unpushed local commits.
+- **§4.1 `ArrayLike`.** Not imported: no parameter takes generic array-likes without changing documented behaviour, and an unused import fails ruff `F401`. Only `NDArray` is imported.
+- **§4.3 `z_score`.** `loc` and `disp` are annotated `float | NDArray[np.float64]`, not `float`: `mahal_explicit` passes its own `loc` (scalar or array) and `np.sqrt(scatter)` straight through on 1-D data, so the union is the precise type. No runtime change.
 
 ## 10. Out of scope (follow-up issues)
 
