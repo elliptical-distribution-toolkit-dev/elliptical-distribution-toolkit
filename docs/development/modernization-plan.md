@@ -332,7 +332,7 @@ To resume:
 - [x] 8. ruff check autofixes
 - [x] 9. Dockerfile; rewrite dockerignore
 - [x] 10. CI on uv images
-- [ ] 11. publish scripts
+- [x] 11. publish scripts
 - [ ] 12. conda-forge recipe
 - [ ] 13. README and CHANGELOG
 - [ ] `.git-blame-ignore-revs` added, if commit 7 or 8 is large

@@ -1,5 +1,10 @@
 #!/bin/bash
-# script to upload elltk to TestPyPI as per the current version number
+# Build elltk and upload it to TestPyPI at the version in pyproject.toml.
+# Credentials come from ~/.pypirc (see .pypirc-template).
+set -euo pipefail
 
-VERSION=$(python -c "import sys; sys.path.insert(0, 'src'); import elliptical_distribution_toolkit as ell_tools; print(ell_tools.__version__)")
-python -m twine upload --verbose --repository testpypi_elltk dist/elliptical_distribution_toolkit-${VERSION}*
+cd "$(dirname "$0")/../.."
+
+VERSION=$(uv version --short)
+uv build
+uvx twine upload --verbose --repository testpypi_elltk dist/elliptical_distribution_toolkit-${VERSION}*
