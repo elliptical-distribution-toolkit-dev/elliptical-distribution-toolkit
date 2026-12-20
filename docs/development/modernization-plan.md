@@ -330,7 +330,7 @@ To resume:
 - [x] 6. ruff config; remove black config
 - [x] 7. ruff format
 - [x] 8. ruff check autofixes
-- [ ] 9. Dockerfile; rewrite dockerignore
+- [x] 9. Dockerfile; rewrite dockerignore
 - [ ] 10. CI on uv images
 - [ ] 11. publish scripts
 - [ ] 12. conda-forge recipe
