@@ -148,7 +148,7 @@ To resume:
 - [x] 3. complete numpy-style docstrings with examples
 - [x] 4. module docstrings; ruff D rules
 - [x] 5. doctests via pytest; README usage example
-- [ ] 6. `py.typed` and classifier
+- [x] 6. `py.typed` and classifier
 - [ ] 7. CHANGELOG and CLAUDE.md conventions
 
 ### C. Verification (§8)
