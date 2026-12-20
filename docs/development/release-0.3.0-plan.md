@@ -140,18 +140,18 @@ To resume:
 ### A. Prerequisites
 - [x] Issue #6 opened
 - [x] 1. Plan committed (on `feature/issue-5.01`)
-- [ ] pypi.org trusted publisher added, environment `pypi` (author, before the run)
-- [ ] #5 merged; `feature/issue-6.01` created from `main` with `add_branch`
+- [x] pypi.org trusted publisher added, environment `pypi` (author, before the run)
+- [x] #5 merged; `feature/issue-6.01` created from `main` with `add_branch`
 
 ### B. Commits on `feature/issue-6.01` (§6)
-- [ ] 2. CLAUDE.md active work
-- [ ] 3. verify-testpypi and publish-pypi jobs; `validate_ci_file` passes
-- [ ] 4. version 0.3.0 (`pyproject.toml`, `uv.lock`)
-- [ ] 5. CHANGELOG 0.3.0 and recipe version
-- [ ] 6. publishing docs
+- [x] 2. CLAUDE.md active work
+- [x] 3. verify-testpypi and publish-pypi jobs; `validate_ci_file` passes
+- [x] 4. version 0.3.0 (`pyproject.toml`, `uv.lock`)
+- [x] 5. CHANGELOG 0.3.0 and recipe version
+- [x] 6. publishing docs
 
 ### C. GitLab (6.01)
-- [ ] Branch pipeline green; no publish jobs in it
+- [x] Branch pipeline green; no publish jobs in it
 - [ ] MR opened into `main` (`Related to #6`)
 - [ ] MR pipeline green
 - [ ] MR squash-merged; source branch deleted
@@ -171,6 +171,20 @@ To resume:
 
 ### Notes
 <!-- deviations, decisions, pipeline URLs, commit SHAs, file digests -->
+
+- **pypi.org trusted publisher:** added by the author before the run; ticked on the author's word.
+- **`feature/issue-6.01`** created with `add_branch` from `main` at `3aae1725` (after #5's MRs !3, !4 and !5).
+- **Pipeline inputs, not variables (carried over from #5).** The project doesn't allow pipeline variables to be set, so #5 switched to `spec:inputs` (`publish`, `dev_version`) that set `PUBLISH` and `DEV_VERSION`. Wherever this plan says `PUBLISH=…`, the run uses the input `publish: …`; the jobs' rules still read `$PUBLISH`.
+- **Trusted-publishing path (from #5's Notes): uv-native.** uv reads the OIDC token from `<AUD>_ID_TOKEN`; pypi.org's audience is `pypi`, so `publish-pypi` uses `PYPI_ID_TOKEN` as §4.3 says, and `publish-testpypi` keeps `TESTPYPI_ID_TOKEN`.
+- **Checks as a script.** The TestPyPI poll, the installed-metadata check and the identity check live in `scripts/testpypi-check` (executable, no extension, Python standard library only) with subcommands `wait`, `metadata` and `identity`, rather than inline shell: the uv image has no `curl`, and the checks are easier to read and test as Python. Tried in the session against 0.3.0.dev1: `wait` and `metadata` pass; `identity` passes for the CI-built wheel and fails, as it should, for an sdist built from a different tree.
+- **Identity check scope:** it fails on any file name that is in `dist/` but not on TestPyPI, or on TestPyPI but not in `dist/`, as well as on any digest mismatch.
+- **pytest in `verify-testpypi`** is installed from PyPI in a separate `uv pip install`, so the TestPyPI index (searched with `unsafe-best-match`) only supplies the package itself.
+- **Pre-release guard:** `publish-pypi` fails if `DEV_VERSION` is non-empty, or if the version contains `dev`, `a`, `b` or `rc`.
+- **`validate_ci_file`:** valid, no errors or warnings, against `feature/issue-6.01`.
+- **Version bump:** `uv version --bump minor` in the session changed one line in each of `pyproject.toml` and `uv.lock` (0.2.0 → 0.3.0); `uv lock --check` passes. The same two edits were committed through the connector.
+- **Commits on `feature/issue-6.01`:** `678d28e6` CLAUDE.md active work; `81b7ab86` verify-testpypi and publish-pypi jobs (+ `scripts/testpypi-check`); `f7621cba` version 0.3.0; `76560274` CHANGELOG 0.3.0 (dated 2026-12-20) and recipe version; `a94e9382` publishing docs.
+- **Branch pipeline** at `a94e9382`: https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-distribution-toolkit/-/pipelines/3225117297 — success; jobs lint, pytest 3.12–3.14, pytest-3.15, build, secret_detection; no publish jobs.
+- **Ticks after the MR opens** (MR pipeline green, merged) and §9 D–E are committed on `feature/issue-6.02`, since each commit here starts a new MR pipeline and `main` takes changes only through an MR.
 
 ## 10. Out of scope
 

@@ -9,7 +9,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "elliptical-distribution-toolkit"
-version = "0.2.0"
+version = "0.3.0"
 description = "Tools related to multivariate elliptical distributions."
 readme = "README.md"
 license = "MIT"
