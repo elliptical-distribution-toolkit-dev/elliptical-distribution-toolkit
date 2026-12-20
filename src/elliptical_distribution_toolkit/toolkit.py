@@ -7,10 +7,9 @@ Implementation of the elliptical-distribution-toolkit package
 """
 
 import numpy as np
-import scipy.stats
-import scipy.special
 import scipy.optimize
-from typing import Union
+import scipy.special
+import scipy.stats
 
 
 def infer_data_dimension(data: np.ndarray) -> int:
@@ -208,8 +207,8 @@ def z_score(data: np.ndarray, loc: float, disp: float) -> np.ndarray:
 def point_weights_tdist_parametric(
     data: np.ndarray,
     df: float,
-    loc: Union[float, np.ndarray],
-    scatter: Union[float, np.ndarray],
+    loc: float | np.ndarray,
+    scatter: float | np.ndarray,
 ) -> np.ndarray:
     """Computes the weights of `data` under the t-distribution.
 
@@ -252,10 +251,10 @@ def point_weights_tdist_parametric(
 # noinspection PyPep8Naming
 def mahal_explicit(
     data: np.ndarray,
-    loc: Union[float, np.ndarray],
-    scatter: Union[float, np.ndarray],
+    loc: float | np.ndarray,
+    scatter: float | np.ndarray,
 ) -> np.ndarray:
-    """Computes Ma2 of data given elliptical parameters.
+    r"""Computes Ma2 of data given elliptical parameters.
 
     This function is called precise because `loc` and `scatter` are not
     estimated, but instead they are inputs.

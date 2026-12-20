@@ -6,10 +6,11 @@ Unit tests for the `elliptical-distribution-toolkit` package
 -------------------------------------------------------------------------------
 """
 
+import itertools
 import unittest
+
 import numpy as np
 import scipy.stats
-import itertools
 
 import elliptical_distribution_toolkit as ell_tools
 
@@ -50,7 +51,7 @@ class TestEllipticalTools(unittest.TestCase):
         self.scatter_2d = self.make_scatter_matrix(self.C_2d, self.svs_2d)
 
     def test_t_distribution_samplecount_loss_factor(self):
-        """Regression test for tabulated factors and unit test for interpolation"""
+        """Regression test for tabulated factors; unit test for interpolation"""
 
         # regression setup
         select_tabulated_loss_factors_theo = np.array(
@@ -126,6 +127,9 @@ class TestEllipticalTools(unittest.TestCase):
     ):
         """Spot checks solver results"""
 
+        min_sample_count = (
+            ell_tools.minimum_sample_count_for_statistical_variance_bounds
+        )
         var_dev_bounds = np.array([1.05, 1.025])
         var_qtl_bounds = np.array([0.9, 0.95, 0.975])
         var_bound_pairs = np.array(
@@ -136,9 +140,7 @@ class TestEllipticalTools(unittest.TestCase):
         # iterate over Gaussian case (df = inf)
         with self.subTest(msg="Gaussian case"):
             for i, (var_dev, var_qtl) in enumerate(var_bound_pairs):
-                n_samples_test = ell_tools.minimum_sample_count_for_statistical_variance_bounds(
-                    var_dev, var_qtl
-                )
+                n_samples_test = min_sample_count(var_dev, var_qtl)
                 self.assertEqual(n_samples_test, n_samples_theos[i])
 
         # iterate again now with St-t case
@@ -149,9 +151,7 @@ class TestEllipticalTools(unittest.TestCase):
                 n_samples_theo = np.round(
                     loss_factor * n_samples_theos[i]
                 ).astype(int)
-                n_samples_test = ell_tools.minimum_sample_count_for_statistical_variance_bounds(
-                    var_dev, var_qtl, df
-                )
+                n_samples_test = min_sample_count(var_dev, var_qtl, df)
                 self.assertEqual(n_samples_test, n_samples_theo)
 
     def test_infer_data_dimension_correctly_infers_for_1d_thru_4d_data(self):
@@ -169,13 +169,13 @@ class TestEllipticalTools(unittest.TestCase):
         dims = 1 + np.arange(4, dtype="int")
         n_init = 1200
 
-        for i, dim_theo in enumerate(dims):
+        for _i, dim_theo in enumerate(dims):
             data = np.arange(n_init).reshape(
                 (n_init / dim_theo).astype(int), dim_theo
             )
             dim_test = ell_tools.infer_data_dimension(data)
 
-            with self.subTest(msg="dimension: {0}".format(dim_theo)):
+            with self.subTest(msg=f"dimension: {dim_theo}"):
                 self.assertEqual(dim_test, dim_theo)
 
     # noinspection PyPep8Naming
@@ -201,7 +201,7 @@ class TestEllipticalTools(unittest.TestCase):
             cov_mtx_test = np.diag(std_devs) @ corr_mtx @ np.diag(std_devs)
 
             # test
-            with self.subTest(msg="dim = {0}".format(dim)):
+            with self.subTest(msg=f"dim = {dim}"):
                 # test trace
                 self.assertEqual(np.round(np.trace(corr_mtx)).astype(int), dim)
 
@@ -391,7 +391,7 @@ class TestEllipticalTools(unittest.TestCase):
                     ( <cs>_2pi      <s^2>_2pi )
 
         We must correct for the (1/2) factor that's introduced when numerically
-        computing the data covariance. 
+        computing the data covariance.
         """
         circle_correction_factor = 0.5
 
@@ -457,7 +457,7 @@ class TestEllipticalTools(unittest.TestCase):
     def test_mv_studentt_elliptical_fit_produces_approx_2d_params_from_mv_rvs(
         self,
     ):
-        """Confirms mv_studentt_elliptical_fit can estimate loc, scatter from known 2d rvs"""
+        """mv_studentt_elliptical_fit recovers loc, scatter from known 2d rvs"""
 
         # prepare to sweep df values
         n_samples = np.power(10, 6)
@@ -490,11 +490,11 @@ class TestEllipticalTools(unittest.TestCase):
             ) = ell_tools.mv_studentt_elliptical_fit(mv_rvs, df_fix, tol=1e-6)
 
             # tests
-            with self.subTest(msg="df: {0} -- loc".format(df_fix)):
+            with self.subTest(msg=f"df: {df_fix} -- loc"):
                 for i, loc_value in enumerate(loc_vec):
                     self.assertAlmostEqual(loc_value, loc_hat[i], places=2)
 
-            with self.subTest(msg="df: {0} -- scatter".format(df_fix)):
+            with self.subTest(msg=f"df: {df_fix} -- scatter"):
                 scatter_hat_flat = scatter_hat.flatten()
                 scatter_mtx_flat = scatter_mtx.flatten()
                 for i, scat_value in enumerate(scatter_mtx_flat):
@@ -502,7 +502,7 @@ class TestEllipticalTools(unittest.TestCase):
                         scatter_hat_flat[i] / scat_value, 1.0, places=2
                     )
 
-            with self.subTest(msg="df: {0} -- weights".format(df_fix)):
+            with self.subTest(msg=f"df: {df_fix} -- weights"):
                 self.assertAlmostEqual(
                     np.linalg.norm(weights_vec - weights_hat) / n_samples,
                     0.0,
@@ -513,7 +513,7 @@ class TestEllipticalTools(unittest.TestCase):
     def test_robust_mv_studentt_elliptical_fit_approx_3d_params_from_mv_rvs(
         self,
     ):
-        """Confirms mv_studentt_elliptical_fit can estimate loc, scatter from known 3d rvs"""
+        """mv_studentt_elliptical_fit recovers loc, scatter from known 3d rvs"""
 
         # prepare to sweep df values
         n_samples = np.power(10, 6)
@@ -552,11 +552,11 @@ class TestEllipticalTools(unittest.TestCase):
             ) = ell_tools.mv_studentt_elliptical_fit(mv_rvs, df_fix, tol=1e-6)
 
             # tests
-            with self.subTest(msg="df: {0} -- loc".format(df_fix)):
+            with self.subTest(msg=f"df: {df_fix} -- loc"):
                 for j, loc_value in enumerate(loc_vec):
                     self.assertAlmostEqual(loc_value, loc_hat[j], places=2)
 
-            with self.subTest(msg="df: {0} -- scatter".format(df_fix)):
+            with self.subTest(msg=f"df: {df_fix} -- scatter"):
                 scatter_hat_flat = scatter_hat.flatten()
                 scatter_mtx_flat = scatter_mtx.flatten()
 
@@ -567,7 +567,7 @@ class TestEllipticalTools(unittest.TestCase):
                         places=1,
                     )
 
-            with self.subTest(msg="df: {0} -- weights".format(df_fix)):
+            with self.subTest(msg=f"df: {df_fix} -- weights"):
                 self.assertAlmostEqual(
                     np.linalg.norm(weights_vec - weights_hat) / n_samples,
                     0.0,
@@ -577,7 +577,7 @@ class TestEllipticalTools(unittest.TestCase):
     def test_robust_mv_studentt_elliptical_fit_approx_4d_params_from_mv_rvs(
         self,
     ):
-        """Confirms mv_studentt_elliptical_fit can estimate loc, scatter from known 4d rvs"""
+        """mv_studentt_elliptical_fit recovers loc, scatter from known 4d rvs"""
 
         # prepare to sweep df values
         n_samples = np.power(10, 6)
@@ -624,11 +624,11 @@ class TestEllipticalTools(unittest.TestCase):
             ) = ell_tools.mv_studentt_elliptical_fit(mv_rvs, df_fix, tol=1e-6)
 
             # tests
-            with self.subTest(msg="df: {0} -- loc".format(df_fix)):
+            with self.subTest(msg=f"df: {df_fix} -- loc"):
                 for j, loc_value in enumerate(loc_vec):
                     self.assertAlmostEqual(loc_value, loc_hat[j], places=2)
 
-            with self.subTest(msg="df: {0} -- scatter".format(df_fix)):
+            with self.subTest(msg=f"df: {df_fix} -- scatter"):
                 scatter_hat_flat = scatter_hat.flatten()
                 scatter_mtx_flat = scatter_mtx.flatten()
 
@@ -644,7 +644,7 @@ class TestEllipticalTools(unittest.TestCase):
                             places=1,
                         )
 
-            with self.subTest(msg="df: {0} -- weights".format(df_fix)):
+            with self.subTest(msg=f"df: {df_fix} -- weights"):
                 self.assertAlmostEqual(
                     np.linalg.norm(weights_vec - weights_hat) / n_samples,
                     0.0,
