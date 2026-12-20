@@ -333,7 +333,7 @@ To resume:
 - [x] 9. Dockerfile; rewrite dockerignore
 - [x] 10. CI on uv images
 - [x] 11. publish scripts
-- [ ] 12. conda-forge recipe
+- [x] 12. conda-forge recipe
 - [ ] 13. README and CHANGELOG
 - [ ] `.git-blame-ignore-revs` added, if commit 7 or 8 is large
 
