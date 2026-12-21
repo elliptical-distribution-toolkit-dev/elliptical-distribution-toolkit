@@ -12,8 +12,20 @@ import scipy.special
 import scipy.stats
 from numpy.typing import NDArray
 
+from . import _validate
+from .types import (
+    CenteredStudentTFit,
+    CorrelationDecomposition,
+    DataPanel,
+    DistanceVector,
+    EllipticalStudentTFit,
+    Location,
+    ScatterMatrix,
+    WeightVector,
+)
 
-def infer_data_dimension(data: NDArray[np.float64]) -> int:
+
+def infer_data_dimension(data: DataPanel) -> int:
     """Infer the dimension of a data panel.
 
     For a J x N panel of data, J is the number of records and N the number
@@ -32,6 +44,12 @@ def infer_data_dimension(data: NDArray[np.float64]) -> int:
     int
         Inferred dimension N of `data`; 1 for 1-D input.
 
+    Raises
+    ------
+    ValueError
+        If `data` is not 1-D or 2-D, is not finite, or has fewer than 2
+        records.
+
     Examples
     --------
     >>> import numpy as np
@@ -41,13 +59,18 @@ def infer_data_dimension(data: NDArray[np.float64]) -> int:
     >>> ell_tk.infer_data_dimension(np.zeros(100))
     1
     """
+    return _infer_data_dimension(_validate.data_panel(data))
+
+
+def _infer_data_dimension(data: DataPanel) -> int:
+    """Infer N from a validated panel; see `infer_data_dimension`."""
     return 1 if data.ndim == 1 else min(data.shape)
 
 
 # noinspection PyPep8Naming
 def covariance_to_correlation(
-    covariance_mtx: NDArray[np.float64],
-) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    covariance_mtx: ScatterMatrix,
+) -> CorrelationDecomposition:
     r"""Convert a covariance matrix into a correlation matrix.
 
     Parameters
@@ -57,11 +80,20 @@ def covariance_to_correlation(
 
     Returns
     -------
-    correlation_mtx : ndarray, shape (N, N)
-        Square, positive-definite correlation matrix.
-    std_devs : ndarray, shape (N,)
-        Standard deviations, the square roots of the diagonal of
-        `covariance_mtx`.
+    CorrelationDecomposition
+        With fields:
+
+        correlation_mtx : ndarray, shape (N, N)
+            Square, positive-definite correlation matrix.
+        std_devs : ndarray, shape (N,)
+            Standard deviations, the square roots of the diagonal of
+            `covariance_mtx`.
+
+    Raises
+    ------
+    ValueError
+        If `covariance_mtx` is not a square, finite matrix with a positive
+        diagonal.
 
     Notes
     -----
@@ -75,13 +107,15 @@ def covariance_to_correlation(
     >>> import numpy as np
     >>> import elliptical_distribution_toolkit as ell_tk
     >>> cov = np.array([[4.0, -1.2], [-1.2, 1.0]])
-    >>> corr, std_devs = ell_tk.covariance_to_correlation(cov)
-    >>> print(np.round(corr, 4))
+    >>> result = ell_tk.covariance_to_correlation(cov)
+    >>> print(np.round(result.correlation_mtx, 4))
     [[ 1.  -0.6]
      [-0.6  1. ]]
-    >>> print(np.round(std_devs, 4))
+    >>> print(np.round(result.std_devs, 4))
     [2. 1.]
     """
+    covariance_mtx = _validate.covariance(covariance_mtx)
+
     # compute normalizing matrix
     std_devs = np.sqrt(np.diag(covariance_mtx))
     S = np.outer(std_devs, std_devs)
@@ -91,7 +125,9 @@ def covariance_to_correlation(
     correlation_mtx = covariance_mtx * S_inv
 
     # return
-    return correlation_mtx, std_devs
+    return CorrelationDecomposition(
+        correlation_mtx=correlation_mtx, std_devs=std_devs
+    )
 
 
 def t_distribution_samplecount_loss_factor(df_target: float) -> float:
@@ -114,6 +150,11 @@ def t_distribution_samplecount_loss_factor(df_target: float) -> float:
     float
         The associated loss factor.
 
+    Raises
+    ------
+    ValueError
+        If `df_target` is not a scalar > 0 (``np.inf`` is allowed).
+
     See Also
     --------
     minimum_sample_count_for_statistical_variance_bounds
@@ -126,6 +167,8 @@ def t_distribution_samplecount_loss_factor(df_target: float) -> float:
     >>> print(f"{ell_tk.t_distribution_samplecount_loss_factor(4.6):.4f}")
     4.7400
     """
+    df_target = _validate.positive(df_target, "df_target", allow_inf=True)
+
     # precomputed loss values as a function of df
     tabulated_loss_factors = np.array(
         [
@@ -171,8 +214,12 @@ def t_distribution_samplecount_loss_factor(df_target: float) -> float:
     )
 
     # return interpolated value
-    return np.interp(
-        df_target, tabulated_loss_factors[:, 0], tabulated_loss_factors[:, 1]
+    return float(
+        np.interp(
+            df_target,
+            tabulated_loss_factors[:, 0],
+            tabulated_loss_factors[:, 1],
+        )
     )
 
 
@@ -197,14 +244,20 @@ def minimum_sample_count_for_statistical_variance_bounds(
         High-side quantile of the variance-of-variance distribution, for
         example 0.9.
     df : float or None, optional
-        Student-t degrees of freedom. The default, None, is the Gaussian
-        case.
+        Student-t degrees of freedom, > 0 (``np.inf`` allowed). The
+        default, None, is the Gaussian case.
 
     Returns
     -------
     int
-        Minimum sample count that achieves the statistical bounds. If the
-        root finder raises ``RuntimeError``, the value is ``nan``.
+        Minimum sample count that achieves the statistical bounds.
+
+    Raises
+    ------
+    ValueError
+        If `variance_deviation_bound` is not finite and > 1, if
+        `variance_quantile_bound` is not in (0, 1), if `df` is given and is
+        not > 0, or if no sample count in [11, 100001] meets the bounds.
 
     See Also
     --------
@@ -222,9 +275,6 @@ def minimum_sample_count_for_statistical_variance_bounds(
     Student-t count is :math:`\operatorname{round}(\lambda(\nu)\, n)`, with
     :math:`\lambda` from `t_distribution_samplecount_loss_factor`.
 
-    See "Distribution of the sample variance" at
-    https://en.wikipedia.org/wiki/Variance.
-
     Examples
     --------
     >>> import elliptical_distribution_toolkit as ell_tk
@@ -234,6 +284,14 @@ def minimum_sample_count_for_statistical_variance_bounds(
     >>> print(f(1.05, 0.9, df=5))
     5008
     """
+    variance_deviation_bound = _validate.greater_than(
+        variance_deviation_bound, "variance_deviation_bound", 1.0
+    )
+    variance_quantile_bound = _validate.open_interval(
+        variance_quantile_bound, "variance_quantile_bound", 0.0, 1.0
+    )
+    if df is not None:
+        df = _validate.positive(df, "df", allow_inf=True)
 
     # Gaussian target function
     def f(n_minus_one: float) -> float:
@@ -248,40 +306,51 @@ def minimum_sample_count_for_statistical_variance_bounds(
     n_upper_bound = 1e5
     try:
         n_minus_one_est = scipy.optimize.brentq(f, n_lower_bound, n_upper_bound)
-        sample_count = np.round(n_minus_one_est).astype(int) + 1
-    except RuntimeError:
-        sample_count = np.nan
+    except (ValueError, RuntimeError):
+        # ValueError: no sign change on the bracket; RuntimeError: no
+        # convergence
+        raise ValueError(
+            "no sample count in [11, 100001] meets the bounds"
+        ) from None
+    sample_count = int(np.round(n_minus_one_est)) + 1
 
     # adjust for df-dependent loss factor assoc'd with the t distribution
-    if (~np.isnan(sample_count)) and df is not None:
+    if df is not None:
         loss_factor = t_distribution_samplecount_loss_factor(df)
-        sample_count = np.round(loss_factor * sample_count).astype(int)
+        sample_count = int(np.round(loss_factor * sample_count))
 
     # return
     return sample_count
 
 
 def z_score(
-    data: NDArray[np.float64],
-    loc: float | NDArray[np.float64],
-    disp: float | NDArray[np.float64],
-) -> NDArray[np.float64]:
+    data: DataPanel,
+    loc: float | NDArray[np.floating],
+    disp: float | NDArray[np.floating],
+) -> NDArray[np.floating]:
     r"""Compute the z-score of `data` with respect to (`loc`, `disp`).
 
     Parameters
     ----------
-    data : ndarray, shape (J,)
-        1-D array of data.
+    data : ndarray, shape (J,) or (J, N)
+        Array of data.
     loc : float or ndarray
         Location parameter; broadcast against `data`.
     disp : float or ndarray
-        Dispersion parameter; broadcast against `data`.
+        Dispersion parameter, > 0; broadcast against `data`.
 
     Returns
     -------
     ndarray, shape (J,)
         Signed Euclidean distance of the data from `loc`, in units of
         `disp`.
+
+    Raises
+    ------
+    ValueError
+        If `data` is not 1-D or 2-D, is not finite, or has fewer than 2
+        records; if `loc` is not finite; if `disp` is not finite and > 0;
+        or if `loc` or `disp` does not broadcast against `data`.
 
     See Also
     --------
@@ -298,17 +367,32 @@ def z_score(
     >>> print(np.round(ell_tk.z_score(np.array([1.0, 2.0, 3.0]), 2.0, 0.5), 4))
     [-2.  0.  2.]
     """
+    data = _validate.data_panel(data)
+    loc = _validate.finite_array(loc, "loc")
+    _validate.broadcastable(data, loc, "loc")
+    disp = _validate.finite_positive_array(disp, "disp")
+    _validate.broadcastable(data, disp, "disp")
+
+    return _z_score(data, loc, disp)
+
+
+def _z_score(
+    data: DataPanel,
+    loc: float | NDArray[np.floating],
+    disp: float | NDArray[np.floating],
+) -> NDArray[np.floating]:
+    """Compute the z-score of validated inputs; see `z_score`."""
     data_centered = data - loc
     return data_centered / disp
 
 
 # noinspection SpellCheckingInspection,PyPep8Naming
 def point_weights_tdist_parametric(
-    data: NDArray[np.float64],
+    data: DataPanel,
     df: float,
-    loc: float | NDArray[np.float64],
-    scatter: float | NDArray[np.float64],
-) -> NDArray[np.float64]:
+    loc: float | Location,
+    scatter: float | ScatterMatrix,
+) -> WeightVector:
     r"""Compute the weights of `data` under a Student-t distribution.
 
     The location and scatter are given, not estimated.
@@ -318,18 +402,26 @@ def point_weights_tdist_parametric(
     data : ndarray, shape (J, N) or (J,)
         Panel of data: J records (rows), N dimensions (columns).
     df : float
-        Shape parameter (degrees of freedom). Use ``np.inf`` for the
+        Shape parameter (degrees of freedom), > 0. Use ``np.inf`` for the
         Gaussian case.
     loc : float or ndarray, shape (N,)
         Location parameter: scalar, or 1 x N array.
     scatter : float or ndarray, shape (N, N)
-        Square of the dispersion parameter: scalar, or N x N
-        positive-definite matrix.
+        Square of the dispersion parameter: positive scalar for 1-D data,
+        else N x N symmetric positive-definite matrix.
 
     Returns
     -------
     ndarray, shape (J,)
         Weights associated with the `data` points.
+
+    Raises
+    ------
+    ValueError
+        If `data` is not 1-D or 2-D, is not finite, or has fewer than 2
+        records; if `df` is not > 0; if `loc` is neither a scalar nor of
+        length N; or if `scatter` is not a positive scalar (1-D data) or
+        an N x N symmetric positive-definite matrix.
 
     See Also
     --------
@@ -357,6 +449,26 @@ def point_weights_tdist_parametric(
     >>> print(np.round(f(data, 4.0, np.zeros(2), scatter), 4))
     [1.5    0.4615 0.4615]
     """
+    data = _validate.data_panel(data)
+    df = _validate.positive(df, "df", allow_inf=True)
+    n_cols = _validate.n_columns(data)
+    loc = _validate.location(loc, n_cols)
+    scatter = _validate.scatter_matrix(scatter, data.ndim, n_cols)
+
+    return _point_weights_tdist_parametric(data, df, loc, scatter)
+
+
+# noinspection PyPep8Naming
+def _point_weights_tdist_parametric(
+    data: DataPanel,
+    df: float,
+    loc: float | Location,
+    scatter: float | ScatterMatrix,
+) -> WeightVector:
+    """Compute weights from validated inputs.
+
+    See `point_weights_tdist_parametric`.
+    """
     # branch on distribution
     if np.isinf(df):
         # normal case
@@ -365,8 +477,8 @@ def point_weights_tdist_parametric(
 
     else:
         # t-dist case
-        Ma2 = mahal_explicit(data, loc, scatter)
-        n_dim = infer_data_dimension(data)
+        Ma2 = _mahal_explicit(data, loc, scatter)
+        n_dim = _infer_data_dimension(data)
         weights = (df + n_dim) / (df + Ma2)
 
     return weights
@@ -374,10 +486,10 @@ def point_weights_tdist_parametric(
 
 # noinspection PyPep8Naming
 def mahal_explicit(
-    data: NDArray[np.float64],
-    loc: float | NDArray[np.float64],
-    scatter: float | NDArray[np.float64],
-) -> NDArray[np.float64]:
+    data: DataPanel,
+    loc: float | Location,
+    scatter: float | ScatterMatrix,
+) -> DistanceVector:
     r"""Compute squared Mahalanobis distances given explicit parameters.
 
     The function is called explicit because `loc` and `scatter` are inputs,
@@ -391,12 +503,21 @@ def mahal_explicit(
     loc : float or ndarray, shape (N,)
         Location of the data ellipse.
     scatter : float or ndarray, shape (N, N)
-        Scatter matrix; a scalar variance for 1-D data.
+        Symmetric positive-definite scatter matrix; a positive scalar
+        variance for 1-D data.
 
     Returns
     -------
     ndarray, shape (J,)
         Squared Mahalanobis distances of the data points.
+
+    Raises
+    ------
+    ValueError
+        If `data` is not 1-D or 2-D, is not finite, or has fewer than 2
+        records; if `loc` is neither a scalar nor of length N; or if
+        `scatter` is not a positive scalar (1-D data) or an N x N
+        symmetric positive-definite matrix.
 
     See Also
     --------
@@ -426,9 +547,24 @@ def mahal_explicit(
     >>> print(np.round(ma2, 4))
     [1.1429 0.5714 1.1429]
     """
+    data = _validate.data_panel(data)
+    n_cols = _validate.n_columns(data)
+    loc = _validate.location(loc, n_cols)
+    scatter = _validate.scatter_matrix(scatter, data.ndim, n_cols)
+
+    return _mahal_explicit(data, loc, scatter)
+
+
+# noinspection PyPep8Naming
+def _mahal_explicit(
+    data: DataPanel,
+    loc: float | Location,
+    scatter: float | ScatterMatrix,
+) -> DistanceVector:
+    """Compute distances from validated inputs; see `mahal_explicit`."""
     # branch on ndim
     if data.ndim == 1:
-        return z_score(data, loc, np.sqrt(scatter)) ** 2
+        return _z_score(data, loc, np.sqrt(scatter)) ** 2
 
     # center the data
     data_centered = data - loc
@@ -443,9 +579,9 @@ def mahal_explicit(
 
 # noinspection PyPep8Naming
 def mahal_estimated(
-    data: NDArray[np.float64],
-    weights: NDArray[np.float64],
-) -> NDArray[np.float64]:
+    data: DataPanel,
+    weights: WeightVector,
+) -> DistanceVector:
     r"""Compute squared Mahalanobis distances with estimated parameters.
 
     Location and scatter are estimated from `data` using `weights`.
@@ -460,12 +596,18 @@ def mahal_estimated(
     data : ndarray, shape (J, N)
         Panel of data: J records (rows), N dimensions (columns).
     weights : ndarray, shape (J,)
-        Weight of each record.
+        Positive weight of each record.
 
     Returns
     -------
     ndarray, shape (J,)
         Squared Mahalanobis distances of the data points.
+
+    Raises
+    ------
+    ValueError
+        If `data` is not 2-D, is not finite, or has fewer than 2 records;
+        or if `weights` is not of length J, finite and positive.
 
     See Also
     --------
@@ -495,6 +637,18 @@ def mahal_estimated(
     >>> print(f"{ma2.mean():.4f}")  # N (J - 1) / J for unit weights
     2.9940
     """
+    data = _validate.data_panel(data, ndims=(2,))
+    weights = _validate.weight_vector(weights, data.shape[0])
+
+    return _mahal_estimated(data, weights)
+
+
+# noinspection PyPep8Naming
+def _mahal_estimated(
+    data: DataPanel,
+    weights: WeightVector,
+) -> DistanceVector:
+    """Compute distances from validated inputs; see `mahal_estimated`."""
     # location estimate
     loc_hat = weights.T.dot(data) / np.sum(weights)
 
@@ -515,9 +669,9 @@ def mahal_estimated(
 
 # noinspection SpellCheckingInspection,PyPep8Naming
 def uv_studentt_centered_fit(
-    data: NDArray[np.float64],
+    data: DataPanel,
     nu_max: float = 265,
-) -> tuple[float, float]:
+) -> CenteredStudentTFit:
     """Fit a centered univariate Student-t, St(nu, 0, disp), to data.
 
     The location is fixed at 0 and the fitted degrees of freedom are capped
@@ -530,14 +684,26 @@ def uv_studentt_centered_fit(
     data : ndarray, shape (J,)
         1-D array of data, centered on 0.
     nu_max : float, optional
-        Cap on the fitted degrees of freedom. Default 265.
+        Cap on the fitted degrees of freedom, > 0. Default 265.
 
     Returns
     -------
-    nu : float
-        Fitted degrees of freedom, at most `nu_max`.
-    disp : float
-        Fitted dispersion (scale).
+    CenteredStudentTFit
+        With fields:
+
+        nu : float
+            Fitted degrees of freedom, at most `nu_max`.
+        disp : float
+            Fitted dispersion (scale).
+        nu_capped : bool
+            True when the maximum-likelihood degrees of freedom exceeded
+            `nu_max`, so that `nu` holds the cap.
+
+    Raises
+    ------
+    ValueError
+        If `data` is not 1-D, is not finite, or has fewer than 2 records;
+        or if `nu_max` is not > 0.
 
     See Also
     --------
@@ -550,24 +716,31 @@ def uv_studentt_centered_fit(
     >>> import elliptical_distribution_toolkit as ell_tk
     >>> rng = np.random.default_rng(1)
     >>> data = 2.0 * rng.standard_t(5, 5000)
-    >>> nu, disp = ell_tk.uv_studentt_centered_fit(data)
-    >>> print(f"{nu:.1f} {disp:.1f}")
-    4.9 2.0
-    >>> nu, _ = ell_tk.uv_studentt_centered_fit(rng.standard_normal(5000))
-    >>> print(f"{nu:.4f}")  # Gaussian data reach the cap
-    265.0000
+    >>> fit = ell_tk.uv_studentt_centered_fit(data)
+    >>> print(f"{fit.nu:.1f} {fit.disp:.1f}", fit.nu_capped)
+    4.9 2.0 False
+    >>> fit = ell_tk.uv_studentt_centered_fit(rng.standard_normal(5000))
+    >>> print(f"{fit.nu:.4f}", fit.nu_capped)  # Gaussian data reach the cap
+    265.0000 True
     """
-    nu, loc, disp = scipy.stats.t.fit(data, floc=0)
+    data = _validate.data_panel(data, ndims=(1,))
+    nu_max = _validate.positive(nu_max, "nu_max", allow_inf=True)
 
-    return min(nu, nu_max), disp
+    nu, _, disp = scipy.stats.t.fit(data, floc=0)
+
+    return CenteredStudentTFit(
+        nu=float(min(nu, nu_max)),
+        disp=float(disp),
+        nu_capped=bool(nu > nu_max),
+    )
 
 
 # noinspection SpellCheckingInspection,PyPep8Naming
 def mv_studentt_elliptical_fit(
-    data: NDArray[np.float64],
+    data: DataPanel,
     df: float,
     tol: float = 1e-6,
-) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64], int]:
+) -> EllipticalStudentTFit:
     r"""Estimate Student-t location and scatter robustly, given df.
 
     Solves the implicit maximum-likelihood equations (4.81)-(4.82) of
@@ -582,20 +755,33 @@ def mv_studentt_elliptical_fit(
     data : ndarray, shape (J, N)
         Panel of data: J records (rows), N dimensions (columns).
     df : float
-        Degrees of freedom of the multivariate Student-t distribution.
+        Degrees of freedom of the multivariate Student-t distribution,
+        finite and > 0.
     tol : float, optional
-        Relative convergence tolerance on the weights. Default 1e-6.
+        Relative convergence tolerance on the weights, > 0. Default 1e-6.
 
     Returns
     -------
-    loc_hat : ndarray, shape (N,)
-        Location estimate.
-    scatter_hat : ndarray, shape (N, N)
-        Scatter-matrix estimate.
-    weights : ndarray, shape (J,)
-        Weights of the data records.
-    n_iter : int
-        Iteration count to convergence.
+    EllipticalStudentTFit
+        With fields:
+
+        loc_hat : ndarray, shape (N,)
+            Location estimate.
+        scatter_hat : ndarray, shape (N, N)
+            Scatter-matrix estimate.
+        weights : ndarray, shape (J,)
+            Weights of the data records.
+        n_iter : int
+            Iteration count to convergence.
+        df : float
+            `df`, as passed, so that the result describes
+            St(df, loc_hat, scatter_hat) by itself.
+
+    Raises
+    ------
+    ValueError
+        If `data` is not 2-D, is not finite, or has fewer than 2 records;
+        or if `df` or `tol` is not finite and > 0.
 
     See Also
     --------
@@ -624,14 +810,22 @@ def mv_studentt_elliptical_fit(
     >>> rng = np.random.default_rng(3)
     >>> chi = np.sqrt(rng.chisquare(4, size=(2000, 1)) / 4)
     >>> data = rng.standard_normal((2000, 2)) * [1.0, 1.5] / chi + [1.0, -1.0]
-    >>> loc_hat, scatter_hat, w, n_iter = ell_tk.mv_studentt_elliptical_fit(
-    ...     data, 4.0)
-    >>> print(np.round(loc_hat, 1), w.shape)
-    [ 1. -1.] (2000,)
+    >>> fit = ell_tk.mv_studentt_elliptical_fit(data, 4.0)
+    >>> print(np.round(fit.loc_hat, 1), fit.weights.shape, fit.df)
+    [ 1. -1.] (2000,) 4.0
+    >>> w = ell_tk.point_weights_tdist_parametric(
+    ...     data, fit.df, fit.loc_hat, fit.scatter_hat
+    ... )
+    >>> bool(np.allclose(w, fit.weights, atol=1e-3))
+    True
     """
+    data = _validate.data_panel(data, ndims=(2,))
+    df = _validate.positive(df, "df")
+    tol = _validate.positive(tol, "tol")
+
     # initialized weight vectors
     n_records = max(data.shape)
-    n_dim = infer_data_dimension(data)
+    n_dim = _infer_data_dimension(data)
     w_old = np.ones(n_records)
     w_new = w_old - 0.99
 
@@ -639,7 +833,7 @@ def mv_studentt_elliptical_fit(
     n_iter = 0
     while np.linalg.norm((w_new - w_old) / w_new) / n_records > tol:
         # compute Ma2
-        Ma2 = mahal_estimated(data, w_new)
+        Ma2 = _mahal_estimated(data, w_new)
 
         # revise weights
         w_old = w_new
@@ -654,15 +848,21 @@ def mv_studentt_elliptical_fit(
     scatter_hat = wc.T.dot(wc) / (n_records - 1)
 
     # return estimates
-    return loc_hat, scatter_hat, w_new, n_iter
+    return EllipticalStudentTFit(
+        loc_hat=loc_hat,
+        scatter_hat=scatter_hat,
+        weights=w_new,
+        n_iter=n_iter,
+        df=df,
+    )
 
 
 # noinspection SpellCheckingInspection
 def studentt_to_gaussian_conversion(
-    stt_data: NDArray[np.float64],
+    stt_data: DataPanel,
     nu: float,
     disp: float,
-) -> NDArray[np.float64]:
+) -> NDArray[np.floating]:
     r"""Convert St(nu, 0, disp^2) data to N(0, 1).
 
     Each value is mapped through the Student-t cumulative distribution and
@@ -674,14 +874,20 @@ def studentt_to_gaussian_conversion(
     stt_data : ndarray, shape (J,)
         Data distributed as St(nu, 0, disp^2).
     nu : float
-        Degrees of freedom.
+        Degrees of freedom, > 0 (``np.inf`` allowed).
     disp : float
-        Dispersion (scale).
+        Dispersion (scale), finite and > 0.
 
     Returns
     -------
     ndarray, shape (J,)
         Data distributed as N(0, 1).
+
+    Raises
+    ------
+    ValueError
+        If `stt_data` is not 1-D or 2-D, is not finite, or has fewer than
+        2 records; if `nu` is not > 0; or if `disp` is not finite and > 0.
 
     See Also
     --------
@@ -702,6 +908,10 @@ def studentt_to_gaussian_conversion(
     >>> print(np.round(ell_tk.studentt_to_gaussian_conversion(x, 5.0, 1.0), 4))
     [-1.6355  0.      1.6355]
     """
+    stt_data = _validate.data_panel(stt_data, name="stt_data")
+    nu = _validate.positive(nu, "nu", allow_inf=True)
+    disp = _validate.positive(disp, "disp")
+
     uniform_data = scipy.stats.t.cdf(stt_data, df=nu, scale=disp)
     gaussian_data = scipy.stats.norm.ppf(uniform_data, loc=0, scale=1)
 

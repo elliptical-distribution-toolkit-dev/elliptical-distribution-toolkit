@@ -93,4 +93,5 @@ convention = "numpy"
 
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]         # re-exports of the public API
+"**/types.py" = ["UP040"]        # TypeAlias aliases carry docstrings; PEP 695 `type` would not
 "tests/**" = ["NPY002", "D"]     # np.random.seed keeps regression data bit-for-bit; no test docstrings

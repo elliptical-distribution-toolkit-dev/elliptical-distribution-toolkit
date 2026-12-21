@@ -13,7 +13,7 @@ only lasting conventions.
 
 ## Package Structure
 
-Single-module package under `src/elliptical_distribution_toolkit/`:
+Package under `src/elliptical_distribution_toolkit/`:
 
 - `toolkit.py` — all public functions:
   - `covariance_to_correlation`
@@ -26,6 +26,14 @@ Single-module package under `src/elliptical_distribution_toolkit/`:
   - `t_distribution_samplecount_loss_factor`
   - `uv_studentt_centered_fit`
   - `z_score`
+- `types.py` — the result dataclasses (`CorrelationDecomposition`,
+  `CenteredStudentTFit`, `EllipticalStudentTFit`) and the named array types
+  (`DataPanel`, `Location`, `ScatterMatrix`, `CorrelationMatrix`,
+  `WeightVector`, `DistanceVector`).
+- `_validate.py` — private input checks; each raises a `ValueError` that
+  names the argument.
+
+`__init__.py` re-exports the public functions and types.
 
 Tests live in `tests/test_toolkit.py` and import the installed package.
 
