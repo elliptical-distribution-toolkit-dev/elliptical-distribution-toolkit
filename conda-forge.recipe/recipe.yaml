@@ -1,6 +1,6 @@
 context:
   name: elliptical-distribution-toolkit
-  version: "0.3.0"
+  version: "1.0.0"
   python_min: "3.12"
 
 package:
@@ -9,7 +9,7 @@ package:
 
 source:
   url: https://files.pythonhosted.org/packages/source/${{ name[0] }}/${{ name }}/elliptical_distribution_toolkit-${{ version }}.tar.gz
-  sha256: 028c9833ec0936d72691e36100916741158799d5a971611142cc71b0acd8b9e7
+  sha256: 9650bb0a02d3cc44561c647e782cd79c4b41e8784a0f36d2d8b0d55503a61ae7
 
 build:
   number: 0
