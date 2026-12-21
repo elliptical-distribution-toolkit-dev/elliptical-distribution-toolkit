@@ -5,6 +5,7 @@ with 0 before each test by the autouse fixture `legacy_seed`, so that every
 regression value below is reproduced bit-for-bit.
 """
 
+import dataclasses
 import itertools
 
 import numpy as np
@@ -154,7 +155,7 @@ def test_minimum_sample_count_studentt(
 
 
 @pytest.mark.parametrize("df", [None, 4], ids=["gaussian", "df=4"])
-def test_minimum_sample_count_is_nan_when_the_solver_fails(
+def test_minimum_sample_count_raises_when_the_solver_fails(
     monkeypatch: pytest.MonkeyPatch, df: float | None
 ):
     def failing_brentq(*args, **kwargs):
@@ -165,7 +166,26 @@ def test_minimum_sample_count_is_nan_when_the_solver_fails(
         ell_tools.minimum_sample_count_for_statistical_variance_bounds
     )
 
-    assert np.isnan(min_sample_count(1.05, 0.9, df))
+    with pytest.raises(ValueError, match=r"no sample count in \[11, 100001\]"):
+        min_sample_count(1.05, 0.9, df)
+
+
+def test_minimum_sample_count_raises_when_no_count_meets_the_bounds():
+    min_sample_count = (
+        ell_tools.minimum_sample_count_for_statistical_variance_bounds
+    )
+
+    with pytest.raises(ValueError, match=r"no sample count in \[11, 100001\]"):
+        min_sample_count(1.001, 0.9)
+
+
+def test_minimum_sample_count_is_a_python_int():
+    min_sample_count = (
+        ell_tools.minimum_sample_count_for_statistical_variance_bounds
+    )
+
+    assert type(min_sample_count(1.05, 0.9)) is int
+    assert type(min_sample_count(1.05, 0.9, df=5)) is int
 
 
 # -----------------------------------------------------------------------------
@@ -194,7 +214,8 @@ def test_covariance_to_correlation_round_trips():
         a = np.random.rand(dim, dim)
         cov_mtx_orig = 0.5 * (a + a.T) + dim * np.eye(dim)
 
-        corr_mtx, std_devs = ell_tools.covariance_to_correlation(cov_mtx_orig)
+        result = ell_tools.covariance_to_correlation(cov_mtx_orig)
+        corr_mtx, std_devs = result.correlation_mtx, result.std_devs
         cov_mtx_test = np.diag(std_devs) @ corr_mtx @ np.diag(std_devs)
 
         assert np.round(np.trace(corr_mtx)).astype(int) == dim, dim
@@ -407,10 +428,14 @@ def test_mv_studentt_elliptical_fit_recovers_params(case: dict):
             mv_rvs, df, loc_vec, scatter_mtx
         )
 
-        loc_hat, scatter_hat, weights_hat, _ = (
-            ell_tools.mv_studentt_elliptical_fit(mv_rvs, df, tol=1e-6)
+        fit = ell_tools.mv_studentt_elliptical_fit(mv_rvs, df, tol=1e-6)
+        loc_hat, scatter_hat, weights_hat = (
+            fit.loc_hat,
+            fit.scatter_hat,
+            fit.weights,
         )
 
+        assert fit.df == df
         for loc_value, loc_est in zip(loc_vec, loc_hat, strict=True):
             assert_places(loc_value, loc_est, 2)
 
@@ -427,3 +452,330 @@ def test_mv_studentt_elliptical_fit_recovers_params(case: dict):
             0.0,
             case["weight_places"][i],
         )
+
+
+def test_mv_studentt_elliptical_fit_result_describes_the_fit():
+    data = scipy.stats.multivariate_t.rvs(
+        loc=[1.0, -1.0], shape=[[1.0, 0.3], [0.3, 2.0]], df=4.5, size=2000
+    )
+
+    fit = ell_tools.mv_studentt_elliptical_fit(data, 4.5)
+    weights = ell_tools.point_weights_tdist_parametric(
+        data, fit.df, fit.loc_hat, fit.scatter_hat
+    )
+
+    assert isinstance(fit, ell_tools.EllipticalStudentTFit)
+    assert fit.df == 4.5
+    assert isinstance(fit.n_iter, int)
+    np.testing.assert_allclose(weights, fit.weights, atol=1e-3)
+
+
+# -----------------------------------------------------------------------------
+# uv_studentt_centered_fit
+
+
+def test_uv_studentt_centered_fit_below_the_cap():
+    data = 2.0 * scipy.stats.t.rvs(5, size=5000)
+
+    fit = ell_tools.uv_studentt_centered_fit(data)
+
+    assert isinstance(fit, ell_tools.CenteredStudentTFit)
+    assert type(fit.nu) is float
+    assert type(fit.disp) is float
+    assert fit.nu_capped is False
+    assert 3.0 < fit.nu < 8.0
+    assert_places(fit.disp, 2.0, 0)
+
+
+def test_uv_studentt_centered_fit_at_the_cap():
+    data = np.random.standard_normal(5000)
+
+    fit = ell_tools.uv_studentt_centered_fit(data, nu_max=50.0)
+
+    assert fit.nu_capped is True
+    assert fit.nu == 50.0
+
+
+# -----------------------------------------------------------------------------
+# result types
+
+
+@pytest.mark.parametrize(
+    ("result", "field"),
+    [
+        (
+            ell_tools.CorrelationDecomposition(
+                correlation_mtx=np.eye(2), std_devs=np.ones(2)
+            ),
+            "std_devs",
+        ),
+        (
+            ell_tools.CenteredStudentTFit(nu=5.0, disp=1.0, nu_capped=False),
+            "nu",
+        ),
+        (
+            ell_tools.EllipticalStudentTFit(
+                loc_hat=np.zeros(2),
+                scatter_hat=np.eye(2),
+                weights=np.ones(3),
+                n_iter=1,
+                df=4.0,
+            ),
+            "df",
+        ),
+    ],
+    ids=["correlation", "uv-fit", "mv-fit"],
+)
+def test_results_are_frozen_and_not_tuples(result: object, field: str):
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        setattr(result, field, 0.0)
+    with pytest.raises(TypeError):
+        iter(result)
+
+
+def test_results_are_keyword_only():
+    with pytest.raises(TypeError):
+        ell_tools.CenteredStudentTFit(5.0, 1.0, False)
+
+
+def test_loss_factor_is_a_python_float():
+    loss = ell_tools.t_distribution_samplecount_loss_factor(4.6)
+
+    assert type(loss) is float
+
+
+# -----------------------------------------------------------------------------
+# input validation
+
+_DATA_2D = np.array([[0.0, 0.0], [1.0, 0.5], [-1.0, 2.0]])
+_DATA_1D = np.array([0.5, -1.0, 2.0])
+_EYE2 = np.eye(2)
+_T = ell_tools
+
+_INVALID_CALLS = [
+    # data panels
+    ("not-real", _T.infer_data_dimension, (["a", "b"],), "real-valued"),
+    ("3-D", _T.infer_data_dimension, (np.zeros((2, 2, 2)),), "1-D or 2-D"),
+    ("1-record", _T.infer_data_dimension, (np.zeros((1, 2)),), "2 records"),
+    ("0-cols", _T.infer_data_dimension, (np.zeros((3, 0)),), "1 column"),
+    ("nan", _T.infer_data_dimension, (np.array([1.0, np.nan]),), "finite"),
+    ("mahal-est-1d", _T.mahal_estimated, (_DATA_1D, np.ones(3)), "2-D"),
+    ("uv-fit-2d", _T.uv_studentt_centered_fit, (_DATA_2D,), "1-D"),
+    ("mv-fit-1d", _T.mv_studentt_elliptical_fit, (_DATA_1D, 4.0), "2-D"),
+    (
+        "st2g-data",
+        _T.studentt_to_gaussian_conversion,
+        (np.array([np.inf, 1.0]), 4.0, 1.0),
+        "stt_data must be finite",
+    ),
+    # loc
+    (
+        "loc-length",
+        _T.mahal_explicit,
+        (_DATA_2D, np.zeros(3), _EYE2),
+        "loc must be a scalar or have length N = 2",
+    ),
+    (
+        "loc-nan",
+        _T.mahal_explicit,
+        (_DATA_2D, np.array([0.0, np.nan]), _EYE2),
+        "loc must be finite",
+    ),
+    # scatter
+    (
+        "scatter-1d-shape",
+        _T.mahal_explicit,
+        (_DATA_1D, 0.0, _EYE2),
+        "scalar for 1-D data",
+    ),
+    (
+        "scatter-1d-sign",
+        _T.mahal_explicit,
+        (_DATA_1D, 0.0, -1.0),
+        "scatter must be positive",
+    ),
+    (
+        "scatter-shape",
+        _T.point_weights_tdist_parametric,
+        (_DATA_2D, 4.0, np.zeros(2), np.eye(3)),
+        "N x N matrix with N = 2",
+    ),
+    (
+        "scatter-nan",
+        _T.mahal_explicit,
+        (_DATA_2D, np.zeros(2), np.array([[1.0, np.nan], [np.nan, 1.0]])),
+        "scatter must be finite",
+    ),
+    (
+        "scatter-asym",
+        _T.mahal_explicit,
+        (_DATA_2D, np.zeros(2), np.array([[1.0, 0.5], [0.0, 1.0]])),
+        "symmetric",
+    ),
+    (
+        "scatter-not-pd",
+        _T.mahal_explicit,
+        (_DATA_2D, np.zeros(2), np.array([[1.0, 2.0], [2.0, 1.0]])),
+        "positive-definite",
+    ),
+    # covariance
+    (
+        "cov-shape",
+        _T.covariance_to_correlation,
+        (np.zeros((2, 3)),),
+        "square N x N",
+    ),
+    (
+        "cov-nan",
+        _T.covariance_to_correlation,
+        (np.array([[1.0, np.nan], [np.nan, 1.0]]),),
+        "covariance_mtx must be finite",
+    ),
+    (
+        "cov-diag",
+        _T.covariance_to_correlation,
+        (np.array([[1.0, 0.0], [0.0, 0.0]]),),
+        "positive diagonal",
+    ),
+    # weights
+    (
+        "weights-length",
+        _T.mahal_estimated,
+        (_DATA_2D, np.ones(2)),
+        "length J = 3",
+    ),
+    (
+        "weights-nan",
+        _T.mahal_estimated,
+        (_DATA_2D, np.array([1.0, np.nan, 1.0])),
+        "weights must be finite",
+    ),
+    (
+        "weights-sign",
+        _T.mahal_estimated,
+        (_DATA_2D, np.array([1.0, 0.0, 1.0])),
+        "weights must be positive",
+    ),
+    # scalars
+    (
+        "df-bool",
+        _T.t_distribution_samplecount_loss_factor,
+        (True,),
+        "real scalar",
+    ),
+    (
+        "df-array",
+        _T.t_distribution_samplecount_loss_factor,
+        (np.ones(2),),
+        "real scalar",
+    ),
+    (
+        "df-text",
+        _T.t_distribution_samplecount_loss_factor,
+        ("four",),
+        "real scalar",
+    ),
+    (
+        "df-zero",
+        _T.point_weights_tdist_parametric,
+        (_DATA_2D, 0.0, np.zeros(2), _EYE2),
+        r"df must be > 0 \(np.inf allowed\)",
+    ),
+    (
+        "df-inf",
+        _T.mv_studentt_elliptical_fit,
+        (_DATA_2D, np.inf),
+        "df must be finite and > 0",
+    ),
+    (
+        "tol",
+        _T.mv_studentt_elliptical_fit,
+        (_DATA_2D, 4.0, 0.0),
+        "tol must be finite and > 0",
+    ),
+    (
+        "nu-max",
+        _T.uv_studentt_centered_fit,
+        (_DATA_1D, -1.0),
+        "nu_max must be > 0",
+    ),
+    (
+        "st2g-nu",
+        _T.studentt_to_gaussian_conversion,
+        (_DATA_1D, np.nan, 1.0),
+        "nu must be > 0",
+    ),
+    (
+        "st2g-disp",
+        _T.studentt_to_gaussian_conversion,
+        (_DATA_1D, 4.0, 0.0),
+        "disp must be finite and > 0",
+    ),
+    (
+        "deviation-bound",
+        _T.minimum_sample_count_for_statistical_variance_bounds,
+        (1.0, 0.9),
+        "variance_deviation_bound must be finite and > 1",
+    ),
+    (
+        "deviation-bound-inf",
+        _T.minimum_sample_count_for_statistical_variance_bounds,
+        (np.inf, 0.9),
+        "variance_deviation_bound must be finite and > 1",
+    ),
+    (
+        "quantile-bound",
+        _T.minimum_sample_count_for_statistical_variance_bounds,
+        (1.05, 1.0),
+        "0.0 < variance_quantile_bound < 1.0",
+    ),
+    (
+        "sample-count-df",
+        _T.minimum_sample_count_for_statistical_variance_bounds,
+        (1.05, 0.9, -2.0),
+        "df must be > 0",
+    ),
+    # z_score
+    (
+        "z-loc",
+        _T.z_score,
+        (_DATA_1D, np.nan, 1.0),
+        "loc must be finite",
+    ),
+    (
+        "z-disp",
+        _T.z_score,
+        (_DATA_1D, 0.0, np.array([1.0, 0.0, 1.0])),
+        "disp must be finite and > 0",
+    ),
+    (
+        "z-loc-shape",
+        _T.z_score,
+        (_DATA_1D, np.zeros(2), 1.0),
+        "loc of shape",
+    ),
+    (
+        "z-disp-shape",
+        _T.z_score,
+        (_DATA_1D, 0.0, np.ones((3, 3))),
+        "disp of shape",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("func", "args", "match"),
+    [case[1:] for case in _INVALID_CALLS],
+    ids=[case[0] for case in _INVALID_CALLS],
+)
+def test_invalid_inputs_raise_value_error(func, args: tuple, match: str):
+    with pytest.raises(ValueError, match=match):
+        func(*args)
+
+
+def test_lists_are_accepted_as_arrays():
+    ma2 = ell_tools.mahal_explicit(
+        [[1.0, 0.0], [0.0, 1.0]], [0.0, 0.0], [[1.0, 0.0], [0.0, 1.0]]
+    )
+
+    np.testing.assert_array_equal(ma2, [1.0, 1.0])
