@@ -13,6 +13,9 @@ metadata VERSION
 identity VERSION FILE...
     Check that each FILE's sha256 equals the digest TestPyPI lists for the
     file of the same name, and that TestPyPI lists no other files.
+identity VERSION --pypi
+    The same check for the files PyPI lists for VERSION, by the digests
+    PyPI reports: VERSION is on PyPI, byte-identical to TestPyPI's.
 
 Exits non-zero on any failure.
 """
@@ -28,6 +31,7 @@ import urllib.request
 DIST = "elliptical-distribution-toolkit"
 PACKAGE = "elliptical_distribution_toolkit"
 JSON_URL = "https://test.pypi.org/pypi/{dist}/{version}/json"
+PYPI_JSON_URL = "https://pypi.org/pypi/{dist}/{version}/json"
 SIMPLE_URL = "https://test.pypi.org/simple/{dist}/"
 # The Accept header uv sends, so the check sees the index format (and the
 # CDN-cached copy) that the install step will get.
@@ -39,9 +43,9 @@ WAIT_SECONDS = 300
 POLL_SECONDS = 10
 
 
-def fetch_release(version):
-    """Return TestPyPI's JSON for VERSION, or None on a 404."""
-    url = JSON_URL.format(dist=DIST, version=version)
+def fetch_release(version, json_url=JSON_URL):
+    """Return the index's JSON for VERSION (TestPyPI by default), or None."""
+    url = json_url.format(dist=DIST, version=version)
     try:
         with urllib.request.urlopen(url, timeout=30) as response:
             return json.load(response)
@@ -109,16 +113,25 @@ def metadata(version):
 
 
 def identity(version, files):
-    """Compare local file digests with TestPyPI's digests for VERSION."""
+    """Compare local (or PyPI's) digests with TestPyPI's for VERSION."""
     release = fetch_release(version)
     if release is None:
         print(f"{version} not on TestPyPI")
         return 1
     remote = {u["filename"]: u["digests"]["sha256"] for u in release["urls"]}
-    local = {}
-    for file in files:
-        path = pathlib.Path(file)
-        local[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    if files == ["--pypi"]:
+        published = fetch_release(version, PYPI_JSON_URL)
+        if published is None:
+            print(f"{version} not on PyPI")
+            return 1
+        local = {
+            u["filename"]: u["digests"]["sha256"] for u in published["urls"]
+        }
+    else:
+        local = {}
+        for file in files:
+            path = pathlib.Path(file)
+            local[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
     failed = 0
     for name in sorted(set(local) | set(remote)):
         here, there = local.get(name), remote.get(name)

@@ -67,13 +67,14 @@ TestPyPI and PyPI both publish from CI through trusted publishing (OIDC); no tok
 Run a pipeline on `main` with the pipeline input `publish`: from a cloud session with the
 connector's `save_pipeline` (ref `main`, `inputs`), or from the GitLab UI (Build → Pipelines →
 New pipeline). The project doesn't allow pipeline variables, so use inputs; they set the
-`PUBLISH` and `DEV_VERSION` variables.
+`PUBLISH`, `DEV_VERSION` and `RELEASE_SHA_INPUT` variables.
 
 | `publish` | jobs after `build` |
 |---|---|
 | (empty) | none |
 | `testpypi` | `publish-testpypi` → `verify-testpypi` |
-| `pypi` | `publish-testpypi` → `verify-testpypi` → `publish-pypi` |
+| `pypi` | `publish-testpypi` → `verify-testpypi` → `publish-pypi` → `release` |
+| `release` | only `release-notes` → `verify-published` → `release` (no lint, tests or build) |
 
 - **Order:** `testpypi` first, then `pypi`, on the same `main` commit. `verify-testpypi` installs
   the release from TestPyPI into a clean venv and runs the tests and metadata checks;
@@ -82,6 +83,11 @@ New pipeline). The project doesn't allow pipeline variables, so use inputs; they
   unless `verify-testpypi` and the identity check can pass in that same pipeline.
 - **Proof uploads:** add the input `dev_version: X.Y.Z.devN` with `publish: testpypi`; the
   `build` job builds that version without committing it. Each `N` can be used only once.
-- **Fallback:** the manual scripts `environment/publish/publish-to-testpypi` and
-  `publish-to-pypi`, using credentials in `~/.pypirc` (see `.pypirc-template`).
-- Details: `environment/publish/pypi-upload-details.md`.
+- **Tags and Releases:** after `publish-pypi` succeeds, `release` creates the tag
+  `elliptical-distribution-toolkit-<version>` at the published commit and a GitLab Release whose
+  notes are the version's `## <version> (` section of `CHANGELOG.md` (the `release-notes` job
+  fails if it is empty), with a link to PyPI. Never tag a release by hand.
+- **Release-only:** for a version already on PyPI, run `publish: release` with
+  `release_sha: <40-hex main commit it was published from>`. The version comes from
+  `pyproject.toml` at that commit; `verify-published` checks that PyPI's files match TestPyPI's,
+  and the commit must be an ancestor of `main`.

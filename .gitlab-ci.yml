@@ -3,10 +3,19 @@ spec:
     publish:
       description: >
         How far a main pipeline publishes: "" (nowhere), "testpypi"
-        (publish and verify on TestPyPI) or "pypi" (TestPyPI, verify, then
-        PyPI). Admitted only on main, from an api or web pipeline.
+        (publish and verify on TestPyPI), "pypi" (TestPyPI, verify, PyPI,
+        then the tag and GitLab Release) or "release" (publish nothing;
+        tag and Release an already-published version at release_sha).
+        Admitted only on main, from an api or web pipeline.
       default: ""
-      regex: ^(testpypi|pypi)?$
+      regex: ^(testpypi|pypi|release)?$
+    release_sha:
+      description: >
+        With publish=release: the full sha of the main commit the version
+        was published from. Ignored otherwise; a pypi pipeline releases
+        its own commit.
+      default: ""
+      regex: ^([0-9a-f]{40})?$
     dev_version:
       description: >
         Optional PEP 440 dev release (e.g. 0.3.0.dev1) that the build job
@@ -30,11 +39,24 @@ spec:
 # dev_version=0.3.0.devN overrides the built version for TestPyPI proof
 # runs (never committed; publish-pypi refuses it). Inputs, not pipeline
 # variables, because the project does not allow pipeline variables to be
-# set. They feed the PUBLISH and DEV_VERSION variables. Authentication is
-# trusted publishing (OIDC).
+# set. They feed the PUBLISH, DEV_VERSION and RELEASE_SHA_INPUT variables.
+# Authentication is trusted publishing (OIDC).
+#
+# After publish-pypi succeeds, release-notes and release create the tag
+# elliptical-distribution-toolkit-<version> at the published commit and a
+# GitLab Release whose notes are that version's CHANGELOG section.
+# Releases are never tagged by hand. For a version already on PyPI,
+# publish=release with release_sha=<commit> runs only release-notes,
+# verify-published and release.
 
 workflow:
   rules:
+    # release-only pipeline: nothing but the release jobs runs
+    - if: >
+        $PUBLISH == "release" &&
+        ($CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "web")
+      variables:
+        SECRET_DETECTION_DISABLED: "true"
     - if: $CI_PIPELINE_SOURCE == "web"
     - if: $CI_PIPELINE_SOURCE == "api"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
@@ -52,12 +74,16 @@ variables:
   SECRET_DETECTION_ENABLED: "true"
   PUBLISH: $[[ inputs.publish ]]
   DEV_VERSION: $[[ inputs.dev_version ]]
+  RELEASE_SHA_INPUT: $[[ inputs.release_sha ]]
+  GLAB_VERSION: "v1.135.0"        # registry.gitlab.com/gitlab-org/cli image
+  AST_ENABLE_MR_PIPELINES: "true" # secret_detection runs in MR pipelines too
 
 stages:
   - lint
   - test
   - build
   - publish
+  - release
   - secret-detection
 
 default:
@@ -71,7 +97,15 @@ default:
   after_script:
     - uv cache prune --ci
 
+# lint, tests and build are skipped in a release-only pipeline
+.not-release-only:
+  rules:
+    - if: $PUBLISH == "release"
+      when: never
+    - when: on_success
+
 lint:
+  extends: .not-release-only
   stage: lint
   script:
     - uv lock --check
@@ -80,6 +114,7 @@ lint:
     - uv run --no-sync ruff format --check .
 
 .pytest:
+  extends: .not-release-only
   stage: test
   coverage: '/TOTAL.*\s+(\d+%)$/'
   script:
@@ -114,6 +149,7 @@ pytest-3.15:
   allow_failure: true
 
 build:
+  extends: .not-release-only
   stage: build
   script:
     - >
@@ -227,6 +263,107 @@ publish-pypi:
       --trusted-publishing always
       --check-url https://pypi.org/simple/
       dist/*
+
+# Release notes and the release commit for the release job, whose glab
+# image has no Python. VERSION and RELEASE_SHA go on as dotenv variables,
+# the notes as a file. VERSION is read from pyproject.toml at RELEASE_SHA;
+# the notes come from CHANGELOG.md at HEAD.
+release-notes:
+  stage: publish
+  dependencies: []
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: >
+        ($PUBLISH == "pypi" || $PUBLISH == "release") &&
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH &&
+        ($CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "web")
+  script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends git
+    - >
+      if [ "$PUBLISH" = "release" ]; then
+      RELEASE_SHA="$RELEASE_SHA_INPUT";
+      else
+      RELEASE_SHA="$CI_COMMIT_SHA";
+      fi
+    - >
+      if [ -z "$RELEASE_SHA" ]; then
+      echo "refusing: publish=release needs the input release_sha"; exit 1;
+      fi
+    - git cat-file -e "$RELEASE_SHA^{commit}"
+    - >
+      if ! git merge-base --is-ancestor "$RELEASE_SHA" "$CI_COMMIT_SHA"; then
+      echo "refusing: $RELEASE_SHA is not an ancestor of main"; exit 1;
+      fi
+    - >
+      VERSION=$(git show "$RELEASE_SHA":pyproject.toml | python3 -c
+      'import sys, tomllib; print(tomllib.load(sys.stdin.buffer)["project"]["version"])')
+    - printf 'VERSION=%s\nRELEASE_SHA=%s\n' "$VERSION" "$RELEASE_SHA" > release.env
+    - >
+      awk -v heading="## $VERSION ("
+      'index($0, heading) == 1 { found = 1; next };
+      found && /^## / { exit }; found { print }'
+      CHANGELOG.md > release-notes.md
+    - >
+      if ! grep -q '[^[:space:]]' release-notes.md; then
+      echo "refusing: CHANGELOG.md has no section for $VERSION"; exit 1;
+      fi
+    - cat release.env release-notes.md
+  artifacts:
+    paths:
+      - release-notes.md
+    reports:
+      dotenv: release.env
+
+# Release-only path: PyPI must list VERSION, with files byte-identical to
+# TestPyPI's.
+verify-published:
+  stage: publish
+  needs:
+    - job: release-notes
+      artifacts: true
+  rules:
+    - if: >
+        $PUBLISH == "release" &&
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH &&
+        ($CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "web")
+  script:
+    - echo "verifying published $VERSION"
+    - python3 scripts/testpypi-check identity "$VERSION" --pypi
+
+# Create the tag and GitLab Release at RELEASE_SHA with the job token, only
+# after the PyPI upload (or, in a release-only pipeline, its verification)
+# succeeded. Exactly one of publish-pypi and verify-published is in any
+# pipeline this job runs in.
+release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/cli:${GLAB_VERSION}
+  cache: []
+  after_script: []
+  needs:
+    - job: publish-pypi
+      optional: true
+    - job: verify-published
+      optional: true
+    - job: release-notes
+      artifacts: true
+  rules:
+    - if: >
+        ($PUBLISH == "pypi" || $PUBLISH == "release") &&
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH &&
+        ($CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "web")
+  script:
+    - echo "Releasing elliptical-distribution-toolkit $VERSION at $RELEASE_SHA"
+  release:
+    tag_name: elliptical-distribution-toolkit-$VERSION
+    ref: $RELEASE_SHA
+    name: elliptical-distribution-toolkit $VERSION
+    description: ./release-notes.md
+    assets:
+      links:
+        - name: elliptical-distribution-toolkit $VERSION on PyPI
+          url: https://pypi.org/project/elliptical-distribution-toolkit/$VERSION/
+          link_type: package
 
 secret_detection:
   stage: secret-detection
