@@ -9,7 +9,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "elliptical-distribution-toolkit"
-version = "0.3.0"
+version = "1.0.0"
 description = "Tools related to multivariate elliptical distributions."
 readme = "README.md"
 license = "MIT"
@@ -18,7 +18,7 @@ authors = [{ name = "Jay Damask", email = "jaydamask@buell-lane-press.co" }]
 requires-python = ">=3.12"
 keywords = ["multivariate statistics", "elliptical distributions", "mahalanobis"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Science/Research",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
