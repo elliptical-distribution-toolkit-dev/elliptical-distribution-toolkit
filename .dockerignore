@@ -47,4 +47,3 @@ images/
 conda-forge.recipe/
 environment/
 .pypirc
-.pypirc-template
