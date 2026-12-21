@@ -1,652 +1,429 @@
-"""
--------------------------------------------------------------------------------
+"""Tests for the `elliptical-distribution-toolkit` package.
 
-Unit tests for the `elliptical-distribution-toolkit` package
-
--------------------------------------------------------------------------------
+The tests that draw random numbers use the legacy global generator, seeded
+with 0 before each test by the autouse fixture `legacy_seed`, so that every
+regression value below is reproduced bit-for-bit.
 """
 
 import itertools
-import unittest
 
 import numpy as np
+import pytest
+import scipy.optimize
 import scipy.stats
 
 import elliptical_distribution_toolkit as ell_tools
 
+N_SAMPLES = 100_000
+PRECISION = 4
 
-class TestEllipticalTools(unittest.TestCase):
-    """Unit tests for the `elliptical_tools` module"""
+LOC_1D = -3.1
+DISP_1D = 7.0
 
-    # noinspection PyPep8Naming
-    @staticmethod
-    def make_scatter_matrix(C: np.ndarray, svs: np.ndarray) -> np.ndarray:
-        """builds a scatter matrix from components"""
 
-        return np.diag(svs).dot(C).dot(np.diag(svs))
+# -----------------------------------------------------------------------------
+# helpers and fixtures
 
-    def make_comparable_list(self, array: np.ndarray) -> list:
-        """Encapsulate rounded-list generation"""
 
-        return list((self.rebase * np.round(array, self.precision)).astype(int))
+def make_scatter_matrix(corr: np.ndarray, svs: np.ndarray) -> np.ndarray:
+    """Build a scatter matrix from a correlation matrix and scales."""
+    return np.diag(svs) @ corr @ np.diag(svs)
 
-    def setUp(self) -> None:
-        """Recurring setup"""
 
-        # defs
-        np.random.seed(0)
-        self.n_samples = 100000
-        self.precision = 4
-        self.rebase = np.power(10.0, self.precision).astype(int)
+def assert_places(actual: float, desired: float, places: int) -> None:
+    """Assert that `actual - desired` rounds to 0 at `places` decimals.
 
-        # 1d case
-        self.loc_1d = -3.1
-        self.disp_1d = 7
+    The same test as `unittest.TestCase.assertAlmostEqual`.
+    """
+    assert round(actual - desired, places) == 0, (actual, desired, places)
 
-        # 2d case
-        self.loc_2d = np.array([1, -2], dtype=float)
-        self.rho_2d = -3.0 / 5
-        self.C_2d = np.array([[1, self.rho_2d], [self.rho_2d, 1]], dtype=float)
-        self.svs_2d = np.array([1, 2], dtype=float)
-        self.scatter_2d = self.make_scatter_matrix(self.C_2d, self.svs_2d)
 
-    def test_t_distribution_samplecount_loss_factor(self):
-        """Regression test for tabulated factors; unit test for interpolation"""
+def assert_rounded_equal(actual: np.ndarray, desired: np.ndarray) -> None:
+    """Assert that two arrays agree once rounded to `PRECISION` decimals."""
+    np.testing.assert_array_equal(
+        np.round(actual, PRECISION), np.round(desired, PRECISION)
+    )
 
-        # regression setup
-        select_tabulated_loss_factors_theo = np.array(
-            [
-                [3, 66],
-                [4, 8.7],
-                [5, 3.5],
-                [6, 2.4],
-                [7, 2],
-                [8, 1.8],
-                [9, 1.6],
-                [10, 1.5],
-                [20, 1.2],
-                [50, 1.1],
-                [100, 1],
-            ]
+
+@pytest.fixture(autouse=True)
+def legacy_seed() -> None:
+    """Seed the legacy global RNG before each test."""
+    np.random.seed(0)
+
+
+@pytest.fixture
+def loc_2d() -> np.ndarray:
+    return np.array([1, -2], dtype=float)
+
+
+@pytest.fixture
+def scatter_2d() -> np.ndarray:
+    rho = -3.0 / 5
+    corr = np.array([[1, rho], [rho, 1]], dtype=float)
+    return make_scatter_matrix(corr, np.array([1, 2], dtype=float))
+
+
+@pytest.fixture
+def iso_contour_2d(
+    loc_2d: np.ndarray, scatter_2d: np.ndarray
+) -> tuple[np.ndarray, float]:
+    """Points on the Ma2 = pi^2 iso-contour of (loc_2d, scatter_2d)."""
+    l_scatter = np.linalg.cholesky(scatter_2d)
+    thetas = np.linspace(-np.pi, np.pi, N_SAMPLES)
+    radius = np.pi
+    circular_pts = (
+        radius * np.array([np.cos(thetas), np.sin(thetas)]).T + loc_2d
+    )
+    anisotropic_pts = (circular_pts - loc_2d) @ l_scatter.T + loc_2d
+    return anisotropic_pts, radius
+
+
+# -----------------------------------------------------------------------------
+# t_distribution_samplecount_loss_factor
+
+TABULATED_DF = [3, 4, 5, 6, 7, 8, 9, 10, 20, 50, 100]
+TABULATED_LOSS = [66, 8.7, 3.5, 2.4, 2, 1.8, 1.6, 1.5, 1.2, 1.1, 1]
+
+
+@pytest.mark.parametrize(
+    ("df", "factor_theo"),
+    list(zip(TABULATED_DF, TABULATED_LOSS, strict=True)),
+    ids=[f"df={df}" for df in TABULATED_DF],
+)
+def test_loss_factor_at_tabulated_points(df: float, factor_theo: float):
+    factor_test = ell_tools.t_distribution_samplecount_loss_factor(df)
+
+    assert_places(factor_test, factor_theo, PRECISION)
+
+
+@pytest.mark.parametrize(
+    ("df_low", "df_high"),
+    list(itertools.pairwise(TABULATED_DF)),
+    ids=[f"df={lo}-{hi}" for lo, hi in itertools.pairwise(TABULATED_DF)],
+)
+def test_loss_factor_interpolation_is_below_the_chord(
+    df_low: float, df_high: float
+):
+    loss_factor = ell_tools.t_distribution_samplecount_loss_factor
+    loss_mean = np.mean([loss_factor(df_low), loss_factor(df_high)])
+    loss_interp = loss_factor(np.mean([df_low, df_high]))
+
+    # Jensen's inequality
+    assert loss_mean >= loss_interp
+
+
+# -----------------------------------------------------------------------------
+# minimum_sample_count_for_statistical_variance_bounds
+
+VAR_BOUND_PAIRS = list(itertools.product([1.05, 1.025], [0.9, 0.95, 0.975]))
+N_SAMPLES_GAUSSIAN = [1431, 2339, 3309, 5487, 9003, 12760]
+VAR_BOUND_IDS = [f"dev={dev}-qtl={qtl}" for dev, qtl in VAR_BOUND_PAIRS]
+
+
+@pytest.mark.parametrize(
+    ("var_bounds", "n_samples_theo"),
+    list(zip(VAR_BOUND_PAIRS, N_SAMPLES_GAUSSIAN, strict=True)),
+    ids=VAR_BOUND_IDS,
+)
+def test_minimum_sample_count_gaussian(
+    var_bounds: tuple[float, float], n_samples_theo: int
+):
+    min_sample_count = (
+        ell_tools.minimum_sample_count_for_statistical_variance_bounds
+    )
+
+    assert min_sample_count(*var_bounds) == n_samples_theo
+
+
+@pytest.mark.parametrize(
+    ("var_bounds", "n_samples_gaussian"),
+    list(zip(VAR_BOUND_PAIRS, N_SAMPLES_GAUSSIAN, strict=True)),
+    ids=VAR_BOUND_IDS,
+)
+def test_minimum_sample_count_studentt(
+    var_bounds: tuple[float, float], n_samples_gaussian: int
+):
+    min_sample_count = (
+        ell_tools.minimum_sample_count_for_statistical_variance_bounds
+    )
+    df = 4
+    loss_factor = ell_tools.t_distribution_samplecount_loss_factor(df)
+    n_samples_theo = np.round(loss_factor * n_samples_gaussian).astype(int)
+
+    assert min_sample_count(*var_bounds, df) == n_samples_theo
+
+
+@pytest.mark.parametrize("df", [None, 4], ids=["gaussian", "df=4"])
+def test_minimum_sample_count_is_nan_when_the_solver_fails(
+    monkeypatch: pytest.MonkeyPatch, df: float | None
+):
+    def failing_brentq(*args, **kwargs):
+        raise RuntimeError("no convergence")
+
+    monkeypatch.setattr(scipy.optimize, "brentq", failing_brentq)
+    min_sample_count = (
+        ell_tools.minimum_sample_count_for_statistical_variance_bounds
+    )
+
+    assert np.isnan(min_sample_count(1.05, 0.9, df))
+
+
+# -----------------------------------------------------------------------------
+# infer_data_dimension
+
+
+def test_infer_data_dimension_of_a_1d_vector():
+    assert ell_tools.infer_data_dimension(np.linspace(0, 1, 100)) == 1
+
+
+@pytest.mark.parametrize("dim", [1, 2, 3, 4], ids=lambda d: f"dim={d}")
+def test_infer_data_dimension_of_a_panel(dim: int):
+    n_init = 1200
+    data = np.arange(n_init).reshape(n_init // dim, dim)
+
+    assert ell_tools.infer_data_dimension(data) == dim
+
+
+# -----------------------------------------------------------------------------
+# covariance_to_correlation
+
+
+def test_covariance_to_correlation_round_trips():
+    # all dimensions draw from one seeded stream, in this order
+    for dim in range(2, 11):
+        a = np.random.rand(dim, dim)
+        cov_mtx_orig = 0.5 * (a + a.T) + dim * np.eye(dim)
+
+        corr_mtx, std_devs = ell_tools.covariance_to_correlation(cov_mtx_orig)
+        cov_mtx_test = np.diag(std_devs) @ corr_mtx @ np.diag(std_devs)
+
+        assert np.round(np.trace(corr_mtx)).astype(int) == dim, dim
+        assert np.all(np.linalg.eigvals(corr_mtx) > 0), dim
+        assert_rounded_equal(cov_mtx_test, cov_mtx_orig)
+
+
+# -----------------------------------------------------------------------------
+# z_score
+
+
+def test_z_score_of_random_samples():
+    rvs = np.random.normal(LOC_1D, DISP_1D, N_SAMPLES)
+
+    z_score_theo = (rvs - LOC_1D) / DISP_1D
+    z_score_test = ell_tools.z_score(rvs, LOC_1D, DISP_1D)
+
+    assert_rounded_equal(z_score_test, z_score_theo)
+
+
+# -----------------------------------------------------------------------------
+# point_weights_tdist_parametric
+
+
+def test_point_weights_are_unity_for_gaussian_data(
+    loc_2d: np.ndarray, scatter_2d: np.ndarray
+):
+    data = scipy.stats.multivariate_normal.rvs(loc_2d, scatter_2d, N_SAMPLES)
+
+    weights_test = ell_tools.point_weights_tdist_parametric(
+        data, np.inf, loc_2d, scatter_2d
+    )
+
+    assert weights_test.shape == (N_SAMPLES,)
+    np.testing.assert_array_equal(weights_test, np.ones(N_SAMPLES))
+
+
+def test_point_weights_for_1d_linear_samples():
+    df = 4
+    samples = np.linspace(-5, 5, N_SAMPLES)
+
+    z_scores = ell_tools.z_score(samples, LOC_1D, DISP_1D)
+    weights_theo = (df + 1) / (df + z_scores**2)
+    weights_test = ell_tools.point_weights_tdist_parametric(
+        samples, df, LOC_1D, DISP_1D**2
+    )
+
+    assert_rounded_equal(weights_test, weights_theo)
+
+
+def test_point_weights_around_2d_iso_contour(
+    loc_2d: np.ndarray,
+    scatter_2d: np.ndarray,
+    iso_contour_2d: tuple[np.ndarray, float],
+):
+    pts, radius = iso_contour_2d
+    df = 13
+    n_dim = 2
+
+    weights_test = ell_tools.point_weights_tdist_parametric(
+        pts, df, loc_2d, scatter_2d
+    )
+    weights_theo = (df + n_dim) / (df + radius**2) * np.ones(N_SAMPLES)
+
+    assert_rounded_equal(weights_test, weights_theo)
+
+
+# -----------------------------------------------------------------------------
+# mahal_explicit
+
+
+def test_mahal_explicit_along_1d_line():
+    scatter = DISP_1D**2
+    linear_pts = np.linspace(-5, 5, 100) + LOC_1D
+
+    ma2_test = ell_tools.mahal_explicit(linear_pts, LOC_1D, scatter)
+    ma2_theo = (linear_pts - LOC_1D) ** 2 / scatter
+
+    assert_rounded_equal(ma2_test, ma2_theo)
+
+
+def test_mahal_explicit_around_2d_iso_contour(
+    loc_2d: np.ndarray,
+    scatter_2d: np.ndarray,
+    iso_contour_2d: tuple[np.ndarray, float],
+):
+    pts, radius = iso_contour_2d
+
+    ma2_test = ell_tools.mahal_explicit(pts, loc_2d, scatter_2d)
+
+    assert_rounded_equal(ma2_test, radius**2 * np.ones(N_SAMPLES))
+
+
+# -----------------------------------------------------------------------------
+# mahal_estimated
+
+# The sample covariance of points spread evenly on a unit circle is I / 2, so
+# estimated distances carry a factor of 2 that is divided out.
+CIRCLE_CORRECTION = 0.5
+
+
+def test_mahal_estimated_around_2d_iso_contour(
+    iso_contour_2d: tuple[np.ndarray, float],
+):
+    pts, _ = iso_contour_2d
+    weight_scale = 1.0 / 3.0
+    weights = weight_scale * np.ones(N_SAMPLES)
+
+    ma2_theo = (1 / weight_scale) * np.ones(N_SAMPLES)
+    ma2_test = CIRCLE_CORRECTION * ell_tools.mahal_estimated(pts, weights)
+
+    avg_err = np.linalg.norm(ma2_test - ma2_theo) / N_SAMPLES
+    assert_places(avg_err, 0.0, PRECISION)
+
+
+def test_mahal_estimated_scales_with_data_and_weights(
+    loc_2d: np.ndarray, scatter_2d: np.ndarray
+):
+    l_scatter = np.linalg.cholesky(scatter_2d)
+    scale = 1.0 / 3.0
+    thetas = np.linspace(-np.pi, np.pi, N_SAMPLES)
+    circular_pts = np.array([np.cos(thetas), np.sin(thetas)]).T + loc_2d
+    pts = (circular_pts - loc_2d) @ l_scatter.T + loc_2d
+    weights = np.ones(N_SAMPLES)
+
+    def ma2(data: np.ndarray, w: np.ndarray) -> np.ndarray:
+        return CIRCLE_CORRECTION * ell_tools.mahal_estimated(data, w)
+
+    unscaled = ma2(pts, weights)
+    data_scaled = ma2(scale * pts, weights)
+    weight_scaled = ma2(pts, scale * weights)
+
+    avg_err = np.linalg.norm(data_scaled - unscaled) / N_SAMPLES
+    assert_places(avg_err, 0.0, PRECISION)
+    avg_err = np.linalg.norm(weight_scaled - unscaled / scale) / N_SAMPLES
+    assert_places(avg_err, 0.0, PRECISION)
+
+
+# -----------------------------------------------------------------------------
+# mv_studentt_elliptical_fit
+
+DF_SWEEP = [3, 5, 7, 10, 20, 30, 40, 50]
+
+
+def _fit_case_2d() -> dict:
+    rho = -3.0 / 5
+    corr = np.array([[1, rho], [rho, 1]], dtype=float)
+    return {
+        "loc": np.array([1, -2], dtype=float),
+        "scatter": make_scatter_matrix(corr, np.array([1, 2], dtype=float)),
+        "sample_scalings": [5, 2, 2, 2, 1, 1, 1, 1],
+        "scatter_places": [2] * 8,
+        "weight_places": [4] * 8,
+    }
+
+
+def _fit_case_3d() -> dict:
+    rho_xy, rho_xz, rho_yz = 3.0 / 5, 2.0 / 5, 2.5 / 5
+    corr = np.array(
+        [[1, rho_xy, rho_xz], [rho_xy, 1, rho_yz], [rho_xz, rho_yz, 1]]
+    )
+    return {
+        "loc": np.array([1, -2, 3]),
+        "scatter": make_scatter_matrix(corr, np.sqrt([1, 2, 3])),
+        "sample_scalings": [1] * 8,
+        "scatter_places": [1] * 8,
+        "weight_places": [3, 3, 4, 4, 4, 4, 4, 4],
+    }
+
+
+def _fit_case_4d() -> dict:
+    rho_wx, rho_wy, rho_wz = 1.0 / 5, 0.5 / 5, 0.25 / 5
+    rho_xy, rho_xz, rho_yz = 3.0 / 5, 2.0 / 5, 2.5 / 5
+    corr = np.array(
+        [
+            [1, rho_wx, rho_wy, rho_wz],
+            [rho_wx, 1, rho_xy, rho_xz],
+            [rho_wy, rho_xy, 1, rho_yz],
+            [rho_wz, rho_xz, rho_yz, 1],
+        ]
+    )
+    # below df = 20 the scatter ratio is checked to lie in [0.7, 1.1]
+    return {
+        "loc": np.zeros(4),
+        "scatter": make_scatter_matrix(corr, np.sqrt([1, 2, 3, 4])),
+        "sample_scalings": [1] * 8,
+        "scatter_places": [None, None, None, None, 1, 1, 1, 1],
+        "weight_places": [3, 3, 3, 3, 4, 4, 4, 4],
+    }
+
+
+@pytest.mark.parametrize(
+    "case",
+    [_fit_case_2d(), _fit_case_3d(), _fit_case_4d()],
+    ids=["dim=2", "dim=3", "dim=4"],
+)
+def test_mv_studentt_elliptical_fit_recovers_params(case: dict):
+    n_samples = 10**6
+    loc_vec, scatter_mtx = case["loc"], case["scatter"]
+
+    # all df values draw from one seeded stream, in this order
+    for i, df in enumerate(DF_SWEEP):
+        mv_rvs = scipy.stats.multivariate_t.rvs(
+            loc=loc_vec,
+            shape=scatter_mtx,
+            df=df,
+            size=case["sample_scalings"][i] * n_samples,
+        )
+        weights_vec = ell_tools.point_weights_tdist_parametric(
+            mv_rvs, df, loc_vec, scatter_mtx
         )
 
-        # regression test
-        precision = 4
-        with self.subTest(msg="test tabulated points (as regression)"):
-            for df, factor_theo in select_tabulated_loss_factors_theo:
-                factor_test = ell_tools.t_distribution_samplecount_loss_factor(
-                    df
-                )
-
-                self.assertAlmostEqual(factor_test, factor_theo, precision)
-
-        # interp setup
-        tabulated_df_values = np.array(
-            [
-                3,
-                4,
-                5,
-                6,
-                7,
-                8,
-                9,
-                10,
-                20,
-                50,
-                100,
-            ]
-        )
-        pairwise_df_values = np.hstack(
-            (
-                tabulated_df_values[:-1, np.newaxis],
-                tabulated_df_values[1:, np.newaxis],
-            )
+        loc_hat, scatter_hat, weights_hat, _ = (
+            ell_tools.mv_studentt_elliptical_fit(mv_rvs, df, tol=1e-6)
         )
 
-        # test
-        with self.subTest(msg="spot-check interpolation"):
-            for df_low, df_high in pairwise_df_values:
-                loss_df_low = ell_tools.t_distribution_samplecount_loss_factor(
-                    df_low
-                )
-                loss_df_high = ell_tools.t_distribution_samplecount_loss_factor(
-                    df_high
-                )
-                df_mean: float = np.mean([df_low, df_high])
-                loss_mean: float = np.mean([loss_df_low, loss_df_high])
+        for loc_value, loc_est in zip(loc_vec, loc_hat, strict=True):
+            assert_places(loc_value, loc_est, 2)
 
-                loss_interp = ell_tools.t_distribution_samplecount_loss_factor(
-                    df_mean
-                )
+        ratios = scatter_hat.flatten() / scatter_mtx.flatten()
+        scatter_places = case["scatter_places"][i]
+        for ratio in ratios:
+            if scatter_places is None:
+                assert 0.7 <= ratio <= 1.1, (df, ratio)
+            else:
+                assert_places(ratio, 1.0, scatter_places)
 
-                # invoking Jensen's inequality
-                self.assertGreaterEqual(loss_mean, loss_interp, precision)
-
-    def test_minimum_sample_count_for_statistical_variance_bounds_at_select_pts(
-        self,
-    ):
-        """Spot checks solver results"""
-
-        min_sample_count = (
-            ell_tools.minimum_sample_count_for_statistical_variance_bounds
+        assert_places(
+            np.linalg.norm(weights_vec - weights_hat) / n_samples,
+            0.0,
+            case["weight_places"][i],
         )
-        var_dev_bounds = np.array([1.05, 1.025])
-        var_qtl_bounds = np.array([0.9, 0.95, 0.975])
-        var_bound_pairs = np.array(
-            list(itertools.product(var_dev_bounds, var_qtl_bounds))
-        )
-        n_samples_theos = np.array([1431, 2339, 3309, 5487, 9003, 12760])
-
-        # iterate over Gaussian case (df = inf)
-        with self.subTest(msg="Gaussian case"):
-            for i, (var_dev, var_qtl) in enumerate(var_bound_pairs):
-                n_samples_test = min_sample_count(var_dev, var_qtl)
-                self.assertEqual(n_samples_test, n_samples_theos[i])
-
-        # iterate again now with St-t case
-        df = 4
-        loss_factor = ell_tools.t_distribution_samplecount_loss_factor(df)
-        with self.subTest(msg="St-t case"):
-            for i, (var_dev, var_qtl) in enumerate(var_bound_pairs):
-                n_samples_theo = np.round(
-                    loss_factor * n_samples_theos[i]
-                ).astype(int)
-                n_samples_test = min_sample_count(var_dev, var_qtl, df)
-                self.assertEqual(n_samples_test, n_samples_theo)
-
-    def test_infer_data_dimension_correctly_infers_for_1d_thru_4d_data(self):
-        """Infer dimension as # of data columns increases"""
-
-        # 1d vector
-        with self.subTest(msg="1d vector"):
-            data = np.linspace(0, 1, 100)
-            dim_theo = 1
-            dim_test = ell_tools.infer_data_dimension(data)
-
-            self.assertEqual(dim_test, dim_theo)
-
-        # n-d panels
-        dims = 1 + np.arange(4, dtype="int")
-        n_init = 1200
-
-        for _i, dim_theo in enumerate(dims):
-            data = np.arange(n_init).reshape(
-                (n_init / dim_theo).astype(int), dim_theo
-            )
-            dim_test = ell_tools.infer_data_dimension(data)
-
-            with self.subTest(msg=f"dimension: {dim_theo}"):
-                self.assertEqual(dim_test, dim_theo)
-
-    # noinspection PyPep8Naming
-    def test_covariance_to_correlation_correctly_computes_correlation(self):
-        """Test corr_mtx from cov_mtx and the reconstruction of cov_mtx"""
-
-        # defs
-        dims = np.array([2, 3, 4, 5, 6, 7, 8, 9, 10], dtype=int)
-        np.random.seed(0)
-
-        # iter on dimension
-        for dim in dims:
-            # build positive-def cov matrix
-            A = np.random.rand(dim, dim)
-            cov_mtx_orig = 0.5 * (A + A.T) + dim * np.eye(dim)
-
-            # decompose
-            corr_mtx, std_devs = ell_tools.covariance_to_correlation(
-                cov_mtx_orig
-            )
-
-            # rebuild
-            cov_mtx_test = np.diag(std_devs) @ corr_mtx @ np.diag(std_devs)
-
-            # test
-            with self.subTest(msg=f"dim = {dim}"):
-                # test trace
-                self.assertEqual(np.round(np.trace(corr_mtx)).astype(int), dim)
-
-                # test pos def
-                e, v = np.linalg.eig(corr_mtx)
-                self.assertTrue(np.all(e > 0))
-
-                # test the reconstruction of the cov matrix
-                self.assertSequenceEqual(
-                    self.make_comparable_list(cov_mtx_test.flatten()),
-                    self.make_comparable_list(cov_mtx_orig.flatten()),
-                )
-
-    def test_z_scores_are_correct_given_random_samples(self):
-        """z-scores refer to 1D distributions"""
-
-        # defs
-        loc = self.loc_1d
-        disp = self.disp_1d
-        rvs = np.random.normal(loc, disp, self.n_samples)
-
-        # test
-        z_score_theo = (rvs - loc) / disp
-        z_score_test = ell_tools.z_score(rvs, loc, disp)
-
-        self.assertSequenceEqual(
-            self.make_comparable_list(z_score_test),
-            self.make_comparable_list(z_score_theo),
-        )
-
-    def test_point_weights_tdist_parametric_for_mv_gaussian_data(self):
-        """Confirm that weights are unity for the Gaussian case"""
-
-        # setup
-        data = scipy.stats.multivariate_normal.rvs(
-            self.loc_2d, self.scatter_2d, self.n_samples
-        )
-        df = np.inf
-
-        # weights, test and theo
-        weights_test = ell_tools.point_weights_tdist_parametric(
-            data, df, self.loc_2d, self.scatter_2d
-        )
-        weights_theo = np.ones(self.n_samples)
-
-        # test
-        self.assertEqual(weights_test.shape[0], self.n_samples)
-        self.assertSequenceEqual(list(weights_test), list(weights_theo))
-
-    def test_point_weights_tdist_parametric_for_1d_linear_samples(self):
-        """Confirm correct sample weights for 1D samples"""
-
-        # defs
-        df_value = 4
-        loc = self.loc_1d
-        disp = self.disp_1d
-        scatter = disp**2
-        samples = np.linspace(-5, 5, self.n_samples)
-
-        # theo values
-        z_scores = ell_tools.z_score(samples, loc, disp)
-        weights_theo = (df_value + 1) / (df_value + z_scores**2)
-
-        # test values
-        weights_test = ell_tools.point_weights_tdist_parametric(
-            samples, df_value, loc, scatter
-        )
-
-        # test
-        self.assertSequenceEqual(
-            self.make_comparable_list(weights_test),
-            self.make_comparable_list(weights_theo),
-        )
-
-    # noinspection PyPep8Naming
-    def test_mahal_explicit_is_correct_along_1d_line(self):
-        """Confirms that parametric Ma2 is correct value for 1d line"""
-
-        # params
-        loc = self.loc_1d
-        disp = self.disp_1d
-        scatter = disp**2
-
-        # set up line
-        linear_pts = np.linspace(-5, 5, 100) + loc
-
-        # compute test and theo
-        Ma2_test = ell_tools.mahal_explicit(linear_pts, loc, scatter)
-        Ma2_theo = (linear_pts - loc) ** 2 / scatter
-
-        # test parametric reduced
-        self.assertSequenceEqual(
-            self.make_comparable_list(Ma2_test),
-            self.make_comparable_list(Ma2_theo),
-        )
-
-    # noinspection PyPep8Naming
-    def test_mahal_explicit_is_correct_around_2d_iso_contour(self):
-        """Confirms that parametric Ma2 is correct value for iso-contour"""
-
-        # params
-        loc_vec = self.loc_2d
-        scatter_mtx = self.scatter_2d
-        l_scatter = np.linalg.cholesky(scatter_mtx)
-
-        # set up fixed-Ma2 distance data vector
-        thetas = np.linspace(-np.pi, np.pi, self.n_samples)
-        radius = np.pi
-        circular_pts = (
-            radius * np.array([np.cos(thetas), np.sin(thetas)]).T + loc_vec
-        )
-
-        # switch to a collection of anisotropic pts
-        anisotropic_pts = (circular_pts - loc_vec).dot(l_scatter.T) + loc_vec
-
-        # compute parametric mahal distance, test and theo
-        Ma2_theo = radius**2 * np.ones(self.n_samples)
-        Ma2_test = ell_tools.mahal_explicit(
-            anisotropic_pts, loc_vec, scatter_mtx
-        )
-
-        # test parametric reduced
-        self.assertSequenceEqual(
-            self.make_comparable_list(Ma2_test),
-            self.make_comparable_list(Ma2_theo),
-        )
-
-    def test_point_weights_tdist_parametric_around_2d_iso_contour(self):
-        """Confirms that point weights are correct for a 2d iso contour"""
-
-        # params
-        loc_vec = self.loc_2d
-        scatter_mtx = self.scatter_2d
-        l_scatter = np.linalg.cholesky(scatter_mtx)
-
-        # set up fixed-Ma2 distance data vector
-        thetas = np.linspace(-np.pi, np.pi, self.n_samples)
-        radius = np.pi
-        circular_pts = (
-            radius * np.array([np.cos(thetas), np.sin(thetas)]).T + loc_vec
-        )
-        n_dim = ell_tools.infer_data_dimension(circular_pts)
-
-        # switch to a collection of anisotropic pts
-        anisotropic_pts = (circular_pts - loc_vec).dot(l_scatter.T) + loc_vec
-
-        # compute point weights
-        df = 13
-        weights_test = ell_tools.point_weights_tdist_parametric(
-            anisotropic_pts, df, loc_vec, scatter_mtx
-        )
-        weights_theo = (df + n_dim) / (df + radius**2) * np.ones_like(thetas)
-
-        # test parametric reduced
-        self.assertSequenceEqual(
-            self.make_comparable_list(weights_test),
-            self.make_comparable_list(weights_theo),
-        )
-
-    def test_mahal_estimated_is_correct_around_2d_iso_contour(self):
-        """Confirms that mahal_estimated returns correct isocontour distances"""
-
-        # params
-        loc_vec = self.loc_2d
-        scatter_mtx = self.scatter_2d
-        l_scatter = np.linalg.cholesky(scatter_mtx)
-
-        # set up fixed-Ma2 distance data vector
-        thetas = np.linspace(-np.pi, np.pi, self.n_samples)
-        radius = np.pi
-        circular_pts = (
-            radius * np.array([np.cos(thetas), np.sin(thetas)]).T + loc_vec
-        )
-
-        # switch to a collection of anisotropic pts
-        anisotropic_pts = (circular_pts - loc_vec).dot(l_scatter.T) + loc_vec
-
-        # set the weights vector
-        weight_scale = 1.0 / 3.0
-        weights = weight_scale * np.ones(self.n_samples)
-
-        """
-        Covariance of a 2D circle:
-
-                    ( <c^2>_2pi     <cs>_2pi  )
-            cov C = (                         )   =  1/2 I(2)
-                    ( <cs>_2pi      <s^2>_2pi )
-
-        We must correct for the (1/2) factor that's introduced when numerically
-        computing the data covariance.
-        """
-        circle_correction_factor = 0.5
-
-        # compute parametric mahal distance, test and theo
-        Ma2_theo = (1 / weight_scale) * np.ones(self.n_samples)
-        Ma2_test = circle_correction_factor * ell_tools.mahal_estimated(
-            anisotropic_pts, weights
-        )
-
-        # test
-        avg_err = np.linalg.norm(Ma2_test - Ma2_theo) / self.n_samples
-        self.assertAlmostEqual(avg_err, 0.0, self.precision)
-
-    def test_mahal_estimated_correctly_scales_with_data_and_weights(self):
-        """Confirms Ma2 scaling for data -> scale data and w -> scale w"""
-
-        # params
-        loc_vec = self.loc_2d
-        scatter_mtx = self.scatter_2d
-        l_scatter = np.linalg.cholesky(scatter_mtx)
-        scale_factor = 1.0 / 3.0
-
-        # set up fixed-Ma2 distance data vector
-        thetas = np.linspace(-np.pi, np.pi, self.n_samples)
-        circular_pts = np.array([np.cos(thetas), np.sin(thetas)]).T + loc_vec
-        anisotropic_pts = (circular_pts - loc_vec).dot(l_scatter.T) + loc_vec
-        circle_correction_factor = 0.5
-
-        # set the weights vector
-        weights = np.ones(self.n_samples)
-
-        Ma2_test_unscaled = (
-            circle_correction_factor
-            * ell_tools.mahal_estimated(anisotropic_pts, weights)
-        )
-        Ma2_test_data_scaled = (
-            circle_correction_factor
-            * ell_tools.mahal_estimated(scale_factor * anisotropic_pts, weights)
-        )
-        Ma2_test_weight_scaled = (
-            circle_correction_factor
-            * ell_tools.mahal_estimated(anisotropic_pts, scale_factor * weights)
-        )
-
-        # tests
-        with self.subTest(msg="data scaling"):
-            avg_err = (
-                np.linalg.norm(Ma2_test_data_scaled - Ma2_test_unscaled)
-                / self.n_samples
-            )
-            self.assertAlmostEqual(avg_err, 0.0, self.precision)
-
-        with self.subTest(msg="weight scaling"):
-            avg_err = (
-                np.linalg.norm(
-                    Ma2_test_weight_scaled - Ma2_test_unscaled / scale_factor
-                )
-                / self.n_samples
-            )
-            self.assertAlmostEqual(avg_err, 0.0, self.precision)
-
-    # noinspection SpellCheckingInspection,PyPep8Naming
-    def test_mv_studentt_elliptical_fit_produces_approx_2d_params_from_mv_rvs(
-        self,
-    ):
-        """mv_studentt_elliptical_fit recovers loc, scatter from known 2d rvs"""
-
-        # prepare to sweep df values
-        n_samples = np.power(10, 6)
-        loc_vec = self.loc_2d
-        scatter_mtx = self.scatter_2d
-        df_v = np.array([3, 5, 7, 10, 20, 30, 40, 50])
-        sample_scalings = np.array([5, 2, 2, 2, 1, 1, 1, 1])
-
-        # sweep df
-        for i, df_fix in enumerate(df_v):
-            # fetch mv_rvs
-            mv_rvs = scipy.stats.multivariate_t.rvs(
-                loc=loc_vec,
-                shape=scatter_mtx,
-                df=df_fix,
-                size=(sample_scalings[i] * n_samples),
-            )
-
-            # compute actual weights
-            weights_vec = ell_tools.point_weights_tdist_parametric(
-                mv_rvs, df_fix, loc_vec, scatter_mtx
-            )
-
-            # estimate St-t params from mv_studentt_elliptical_fit
-            (
-                loc_hat,
-                scatter_hat,
-                weights_hat,
-                n_iter,
-            ) = ell_tools.mv_studentt_elliptical_fit(mv_rvs, df_fix, tol=1e-6)
-
-            # tests
-            with self.subTest(msg=f"df: {df_fix} -- loc"):
-                for i, loc_value in enumerate(loc_vec):
-                    self.assertAlmostEqual(loc_value, loc_hat[i], places=2)
-
-            with self.subTest(msg=f"df: {df_fix} -- scatter"):
-                scatter_hat_flat = scatter_hat.flatten()
-                scatter_mtx_flat = scatter_mtx.flatten()
-                for i, scat_value in enumerate(scatter_mtx_flat):
-                    self.assertAlmostEqual(
-                        scatter_hat_flat[i] / scat_value, 1.0, places=2
-                    )
-
-            with self.subTest(msg=f"df: {df_fix} -- weights"):
-                self.assertAlmostEqual(
-                    np.linalg.norm(weights_vec - weights_hat) / n_samples,
-                    0.0,
-                    places=4,
-                )
-
-    # noinspection PyPep8Naming
-    def test_robust_mv_studentt_elliptical_fit_approx_3d_params_from_mv_rvs(
-        self,
-    ):
-        """mv_studentt_elliptical_fit recovers loc, scatter from known 3d rvs"""
-
-        # prepare to sweep df values
-        n_samples = np.power(10, 6)
-        df_v = np.array([3, 5, 7, 10, 20, 30, 40, 50])
-        weight_places = np.array([3, 3, 4, 4, 4, 4, 4, 4])
-
-        # loc_vec = np.zeros(3)
-        loc_vec = np.array([1, -2, 3])
-        rho_xy = 3.0 / 5
-        rho_xz = 2.0 / 5
-        rho_yz = 2.5 / 5
-        C = np.array(
-            [[1, rho_xy, rho_xz], [rho_xy, 1, rho_yz], [rho_xz, rho_yz, 1]]
-        )
-        svs = np.sqrt(np.array([1, 2, 3]))  # singular values
-        scatter_mtx = np.diag(svs).dot(C).dot(np.diag(svs))
-
-        # sweep df
-        for i, df_fix in enumerate(df_v):
-            # fetch mv_rvs
-            mv_rvs = scipy.stats.multivariate_t.rvs(
-                loc=loc_vec, shape=scatter_mtx, df=df_fix, size=n_samples
-            )
-
-            # compute actual weights
-            weights_vec = ell_tools.point_weights_tdist_parametric(
-                mv_rvs, df_fix, loc_vec, scatter_mtx
-            )
-
-            # estimate St-t params from mv_studentt_elliptical_fit
-            (
-                loc_hat,
-                scatter_hat,
-                weights_hat,
-                n_iter,
-            ) = ell_tools.mv_studentt_elliptical_fit(mv_rvs, df_fix, tol=1e-6)
-
-            # tests
-            with self.subTest(msg=f"df: {df_fix} -- loc"):
-                for j, loc_value in enumerate(loc_vec):
-                    self.assertAlmostEqual(loc_value, loc_hat[j], places=2)
-
-            with self.subTest(msg=f"df: {df_fix} -- scatter"):
-                scatter_hat_flat = scatter_hat.flatten()
-                scatter_mtx_flat = scatter_mtx.flatten()
-
-                for j, scat_value in enumerate(scatter_mtx_flat):
-                    self.assertAlmostEqual(
-                        scatter_hat_flat[j] / scat_value,
-                        1.0,
-                        places=1,
-                    )
-
-            with self.subTest(msg=f"df: {df_fix} -- weights"):
-                self.assertAlmostEqual(
-                    np.linalg.norm(weights_vec - weights_hat) / n_samples,
-                    0.0,
-                    places=weight_places[i],
-                )
-
-    def test_robust_mv_studentt_elliptical_fit_approx_4d_params_from_mv_rvs(
-        self,
-    ):
-        """mv_studentt_elliptical_fit recovers loc, scatter from known 4d rvs"""
-
-        # prepare to sweep df values
-        n_samples = np.power(10, 6)
-        df_v = np.array([3, 5, 7, 10, 20, 30, 40, 50])
-        weight_places = np.array([3, 3, 3, 3, 4, 4, 4, 4])
-        df_cutover = 20
-
-        loc_vec = np.zeros(4)
-        rho_wx = 1.0 / 5
-        rho_wy = 0.5 / 5
-        rho_wz = 0.25 / 5
-        rho_xy = 3.0 / 5
-        rho_xz = 2.0 / 5
-        rho_yz = 2.5 / 5
-        C = np.array(
-            [
-                [1, rho_wx, rho_wy, rho_wz],
-                [rho_wx, 1, rho_xy, rho_xz],
-                [rho_wy, rho_xy, 1, rho_yz],
-                [rho_wz, rho_xz, rho_yz, 1],
-            ]
-        )
-        svs = np.sqrt(np.array([1, 2, 3, 4]))  # singular values
-        scatter_mtx = np.diag(svs).dot(C).dot(np.diag(svs))
-
-        # sweep df
-        for i, df_fix in enumerate(df_v):
-            # fetch mv_rvs
-            mv_rvs = scipy.stats.multivariate_t.rvs(
-                loc=loc_vec, shape=scatter_mtx, df=df_fix, size=n_samples
-            )
-
-            # compute actual weights
-            weights_vec = ell_tools.point_weights_tdist_parametric(
-                mv_rvs, df_fix, loc_vec, scatter_mtx
-            )
-
-            # estimate St-t params from mv_studentt_elliptical_fit
-            (
-                loc_hat,
-                scatter_hat,
-                weights_hat,
-                n_iter,
-            ) = ell_tools.mv_studentt_elliptical_fit(mv_rvs, df_fix, tol=1e-6)
-
-            # tests
-            with self.subTest(msg=f"df: {df_fix} -- loc"):
-                for j, loc_value in enumerate(loc_vec):
-                    self.assertAlmostEqual(loc_value, loc_hat[j], places=2)
-
-            with self.subTest(msg=f"df: {df_fix} -- scatter"):
-                scatter_hat_flat = scatter_hat.flatten()
-                scatter_mtx_flat = scatter_mtx.flatten()
-
-                if df_fix < df_cutover:
-                    for j, scat_value in enumerate(scatter_mtx_flat):
-                        test_val = scatter_hat_flat[j] / scat_value
-                        self.assertTrue(0.7 <= test_val <= 1.1)
-                else:
-                    for j, scat_value in enumerate(scatter_mtx_flat):
-                        self.assertAlmostEqual(
-                            scatter_hat_flat[j] / scat_value,
-                            1.0,
-                            places=1,
-                        )
-
-            with self.subTest(msg=f"df: {df_fix} -- weights"):
-                self.assertAlmostEqual(
-                    np.linalg.norm(weights_vec - weights_hat) / n_samples,
-                    0.0,
-                    places=weight_places[i],
-                )

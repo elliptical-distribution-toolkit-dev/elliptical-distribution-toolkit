@@ -41,7 +41,7 @@ Issues = "https://gitlab.com/elliptical-distribution-toolkit-dev/elliptical-dist
 
 [dependency-groups]
 dev = [
-    "pytest",                   # test runner; collects the unittest.TestCase classes as-is
+    "pytest",                   # test runner; native pytest tests and doctests
     "pytest-cov",               # coverage reports for CI and MR widgets
     "ruff",                     # lint + format
 ]
@@ -60,6 +60,14 @@ testpaths = ["tests", "src", "README.md"]
 addopts = "--import-mode=importlib --doctest-modules --doctest-glob=README.md"
 doctest_optionflags = ["NORMALIZE_WHITESPACE", "ELLIPSIS"]
 
+[tool.coverage.run]
+branch = true
+source = ["elliptical_distribution_toolkit"]
+
+[tool.coverage.report]
+fail_under = 100
+show_missing = true
+
 [tool.ruff]
 line-length = 80                 # matches the former [tool.black] line-length
 target-version = "py312"
@@ -77,6 +85,7 @@ select = [
     "UP",                        # pyupgrade to the 3.12 floor (e.g. Union[X, Y] -> X | Y)
     "NPY",                       # numpy deprecations
     "D",                         # pydocstyle, numpy convention
+    "PT",                        # pytest style
 ]
 
 [tool.ruff.lint.pydocstyle]
@@ -84,4 +93,4 @@ convention = "numpy"
 
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]         # re-exports of the public API
-"tests/**" = ["NPY002", "D"]     # legacy seeded RNG; test docstrings not required
+"tests/**" = ["NPY002", "D"]     # np.random.seed keeps regression data bit-for-bit; no test docstrings
