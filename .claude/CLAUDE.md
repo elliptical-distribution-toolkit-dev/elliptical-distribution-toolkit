@@ -3,16 +3,13 @@
 Tools for multivariate elliptical distributions (Gaussian and Student-t), published as
 `elliptical-distribution-toolkit` on PyPI. The import name is `elliptical_distribution_toolkit`.
 
-## Active work
+## Plans
 
-Issue #6 releases 0.3.0: CI publishes to TestPyPI, verifies the release there, then publishes
-byte-identical files to PyPI through trusted publishing. The plan and its progress checklist are
-in `docs/development/release-0.3.0-plan.md` on the newest `feature/issue-6.MM` branch (or `main`).
-Resume from the first unticked item in §9 of the plan.
-
-Completed: issue #3 (MIT relicense and modernization), `docs/development/modernization-plan.md`;
-issue #4 (docstrings and typing), `docs/development/docstrings-and-typing-plan.md`; issue #5
-(TestPyPI publishing from CI), `docs/development/testpypi-publishing-plan.md`.
+Each issue's plan is its issue description. A run copies it to
+`docs/development/<name>-plan.md` on the feature branch and ticks its progress checklist there.
+Before the MR merges, the plan's Notes are posted as a comment on the issue and the plan file is
+deleted, so `main` holds no plans. The launch prompt names the issue and the plan. This file holds
+only lasting conventions.
 
 ## Package Structure
 
@@ -49,6 +46,8 @@ Tests live in `tests/test_toolkit.py` and import the installed package.
 - Stay conda-forge compatible: pure Python (`noarch`), runtime dependencies available on
   conda-forge, uv dev-only.
 - License: MIT (from 0.3.0; earlier releases are Apache-2.0).
+- Reference implementation for layout, CI, release and docs conventions: thucyd
+  (`gitlab.com/thucyd-dev/thucyd`).
 
 ## Git
 
